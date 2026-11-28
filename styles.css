@@ -433,3 +433,24 @@ textarea.input{min-height:70px;resize:vertical}
 .rec-row:last-child{border-bottom:0;padding-bottom:0}
 .rec-row .avatar{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex:none}
 .rec-row b{font-size:13px}
+
+/* ---------- round 6 ---------- */
+.csv-map{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.csv-map .field{margin-bottom:0}
+.csv-map select{font-size:12px;padding:10px}
+.csv-preview{border:1px solid var(--line);border-radius:14px;padding:4px 12px;margin-bottom:12px}
+.csv-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.csv-row:last-child{border-bottom:0}
+.csv-row .avatar{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:15px;flex:none}
+.csv-row b{font-size:12.5px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+
+@media print{
+  .tabbar,.fab,.hero .icon-btn,.skip,#toast,.backdrop,.sheet,.install-banner{display:none !important}
+  body{background:#fff}
+  .app{max-width:none}
+  .page{padding:0}
+  .card{break-inside:avoid;box-shadow:none}
+  .section{break-inside:avoid}
+  a[href]:after{content:''}
+}
