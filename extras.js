@@ -1714,6 +1714,93 @@ document.addEventListener('click', (e) => {
   }
 });
 
+/* ============================ حقن الجولة 15: أمان النسخة الاحتياطية ============================ */
+const BACKUP_DAYS = 14;
+
+function lastBackupAt() { return Number(state.settings.lastBackupAt) || 0; }
+function markBackup() {
+  state.settings.lastBackupAt = Date.now();
+  state.settings.backupSnoozedAt = 0;
+  save();
+}
+function backupDue() {
+  if (state.tx.length < 10) return false;
+  const last = lastBackupAt();
+  if (!last) return true;
+  if (state.settings.backupSnoozedAt && (Date.now() - Number(state.settings.backupSnoozedAt)) < 3 * 86400000) return false;
+  return (Date.now() - last) > BACKUP_DAYS * 86400000;
+}
+function backupAgeLabel() {
+  const last = lastBackupAt();
+  if (!last) return 'لسه معملتش نسخة احتياطية';
+  const days = Math.floor((Date.now() - last) / 86400000);
+  if (days <= 0) return 'آخر نسخة احتياطية النهاردة';
+  if (days === 1) return 'آخر نسخة احتياطية إمبارح';
+  return 'آخر نسخة احتياطية من ' + days + ' يوم';
+}
+
+function backupCardHTML() {
+  if (!backupDue()) return '';
+  return `<div class="card pad" style="margin-bottom:12px">
+    <div class="row" style="gap:12px;align-items:flex-start">
+      <span style="color:var(--brand)">${ic('save','xl')}</span>
+      <div class="grow">
+        <b class="small">خد نسخة احتياطية</b>
+        <div class="tiny muted" style="margin-top:3px">${esc(backupAgeLabel())} — بياناتك على جهازك بس، ولو مسحت المتصفح مش هترجع إلا من نسخة.</div>
+      </div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:10px">
+      <button class="btn grow" data-act="do-backup">${ic('download')} احفظ نسخة</button>
+      <button class="btn ghost" data-act="snooze-backup" style="padding:10px 14px">بعدين</button>
+    </div>
+  </div>`;
+}
+
+const _exportJSON15 = exportJSON;
+exportJSON = function () {
+  _exportJSON15();
+  markBackup();
+  render();
+};
+const _importJSON15 = importJSON;
+importJSON = function () {
+  _importJSON15();
+  state.settings.lastBackupAt = Date.now();
+  save();
+};
+
+const _renderCore15 = render;
+render = function () {
+  _renderCore15();
+  try {
+    const root = document.getElementById('view');
+    if (!root) return;
+    if (view === 'home') {
+      const html = backupCardHTML();
+      if (!html) return;
+      const daily = root.querySelector('.daily-card');
+      const anchor = (daily && daily.closest('.section')) || root.querySelector('.section');
+      if (anchor) anchor.insertAdjacentHTML('beforebegin', html);
+    } else if (view === 'settings') {
+      const card = root.querySelector('.card.pad');
+      if (card && !card.querySelector('[data-act="backup-info"]')) {
+        card.insertAdjacentHTML('beforeend', `<button class="setting" data-act="backup-info"><span class="ic">${ic('save')}</span><span class="tx"><span class="t1">النسخة الاحتياطية</span><span class="t2">${esc(backupAgeLabel())}</span></span><span class="arrow">←</span></button>`);
+      }
+    }
+  } catch (e) { console.error('extras15', e); }
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  switch (el.dataset.act) {
+    case 'do-backup': exportJSON(); toast('تم حفظ النسخة على جهازك'); break;
+    case 'snooze-backup': state.settings.backupSnoozedAt = Date.now(); save(); render(); toast('هنفكرك بعد 3 أيام'); break;
+    case 'backup-info': exportJSON(); break;
+    default: return;
+  }
+});
+
 /* ============================ إقلاع مع القفل ============================ */
 const _initCore9 = init;
 if (pinStoredRaw()) {
@@ -1725,4 +1812,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-}
+  }
