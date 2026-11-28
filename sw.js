@@ -1,5 +1,5 @@
 /* مصاريفي — service worker */
-const CACHE = 'masareefy-v13';
+const CACHE = 'masareefy-v14';
 const ASSETS = [
   './',
   './index.html',
