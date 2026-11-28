@@ -920,4 +920,252 @@ document.addEventListener('input', (e) => {
   hint.textContent = totalV > 0 && monthsV > 0 ? 'القسط الشهري: ' + money(round2(totalV / monthsV)) + ' — يتسجل من أول الشهر الجاري' : 'اكتب المبلغ والشهور وهنحسب القسط الشهري';
 });
 
-init();
+/* ============================ قفل التطبيق برقم سري ============================ */
+let pinEntry = '';
+let pinUnlocked = false;
+let appBooted = false;
+
+function pinStoredRaw() {
+  try {
+    const raw = localStorage.getItem('masareefy.v1');
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    return !!(d.settings && d.settings.pinHash);
+  } catch (e) { return false; }
+}
+function pinSet() { return !!(state.settings && state.settings.pinHash); }
+
+async function pinHash(pin, salt) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function pinSalt() { return Array.from(crypto.getRandomValues(new Uint8Array(8))).map(b => b.toString(16).padStart(2, '0')).join(''); }
+
+function pinLockHTML() {
+  return `<div id="pinLock" style="position:fixed;inset:0;z-index:9999;background:linear-gradient(170deg,#0B3B34,#0A2F2A);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;color:#fff">
+    <div style="width:64px;height:64px;border-radius:20px;background:rgba(255,255,255,.1);display:grid;place-items:center;margin-bottom:14px">${ic('wallet')}</div>
+    <div style="font-size:20px;font-weight:800;margin-bottom:4px">مصاريفي</div>
+    <div class="small" style="opacity:.75;margin-bottom:22px">اكتب الرقم السري (٤ أرقام) عشان تفتح</div>
+    <div id="pinDots" style="display:flex;gap:12px;margin-bottom:26px;direction:ltr">${[0, 1, 2, 3].map(() => '<span class="pin-dot" style="width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.55);display:block"></span>').join('')}</div>
+    <div id="pinPad" style="display:grid;grid-template-columns:repeat(3,72px);gap:12px;direction:ltr">
+      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pk" data-v="${n}" style="width:72px;height:56px;border-radius:16px;background:rgba(255,255,255,.09);color:#fff;font-size:20px;font-weight:800">${n}</button>`).join('')}
+      <button data-act="pk-forgot" style="width:72px;height:56px;border-radius:16px;color:rgba(255,255,255,.6);font-size:11px">نسيته؟</button>
+      <button data-act="pk" data-v="0" style="width:72px;height:56px;border-radius:16px;background:rgba(255,255,255,.09);color:#fff;font-size:20px;font-weight:800">0</button>
+      <button data-act="pk-del" aria-label="مسح" style="width:72px;height:56px;border-radius:16px;background:rgba(255,255,255,.09);color:#fff;font-size:17px">⌫</button>
+    </div>
+    <div id="pinErr" style="min-height:22px;margin-top:16px;font-size:13px;color:#FCA5A5;font-weight:700"></div>
+  </div>`;
+}
+
+function pinDotsUpdate() {
+  const dots = document.querySelectorAll('#pinDots .pin-dot');
+  dots.forEach((d, i) => {
+    const on = i < pinEntry.length;
+    d.style.background = on ? '#fff' : 'transparent';
+    d.style.borderColor = on ? '#fff' : 'rgba(255,255,255,.55)';
+  });
+}
+
+function showPinLock() {
+  if (document.getElementById('pinLock')) return;
+  document.body.insertAdjacentHTML('beforeend', pinLockHTML());
+  document.body.style.overflow = 'hidden';
+  pinEntry = '';
+  pinDotsUpdate();
+}
+function hidePinLock() {
+  const el = document.getElementById('pinLock');
+  if (el) el.remove();
+  document.body.style.overflow = '';
+}
+
+async function pinTryUnlock() {
+  const err = document.getElementById('pinErr');
+  try {
+    const raw = JSON.parse(localStorage.getItem('masareefy.v1') || '{}');
+    const h = await pinHash(pinEntry, raw.settings.pinSalt);
+    if (h === raw.settings.pinHash) {
+      pinUnlocked = true;
+      pinEntry = '';
+      hidePinLock();
+      if (!appBooted) { appBooted = true; _initCore9(); }
+    } else {
+      pinEntry = '';
+      pinDotsUpdate();
+      if (err) err.textContent = 'رقم غلط، حاول تاني';
+      const lock = document.getElementById('pinLock');
+      if (lock) { lock.style.animation = 'none'; lock.offsetHeight; lock.style.animation = 'pinShake .35s'; }
+    }
+  } catch (e) {
+    if (err) err.textContent = 'حصلت مشكلة، جرّب تاني';
+    pinEntry = ''; pinDotsUpdate();
+  }
+}
+
+function openPinSetSheet() {
+  const has = pinSet();
+  openSheet(`${sheetHeader(has ? 'تغيير الرقم السري' : 'قفل التطبيق برقم سري', '٤ أرقام — يطلبه كل مرة تفتح التطبيق')}
+    ${has ? `<div class="field"><label>الرقم الحالي</label><input id="pinCur" class="input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-autofocus></div>` : ''}
+    <div class="field"><label>الرقم الجديد</label><input id="pinNew1" class="input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" ${has ? '' : 'data-autofocus'}></div>
+    <div class="field"><label>تأكيد الرقم الجديد</label><input id="pinNew2" class="input" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+    <div class="tiny muted" style="margin:0 2px 12px">الرقم بيتحفظ مشفر على جهازك بس. لو نسيته مفيش طريقة استرجاع غير مسح بيانات التطبيق.</div>
+    <button class="btn" data-act="pin-save" style="width:100%">${has ? 'غيّر الرقم' : 'فعّل القفل'}</button>
+    <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">إلغاء</button></div>`);
+}
+
+async function savePinFromSheet() {
+  const cur = (document.getElementById('pinCur') || {}).value;
+  const p1 = String(normDigits((document.getElementById('pinNew1') || {}).value || '')).trim();
+  const p2 = String(normDigits((document.getElementById('pinNew2') || {}).value || '')).trim();
+  if (pinSet()) {
+    const h = await pinHash(String(normDigits(cur || '')).trim(), state.settings.pinSalt);
+    if (h !== state.settings.pinHash) { toast('الرقم الحالي غلط'); return; }
+  }
+  if (!/^\d{4}$/.test(p1)) { toast('الرقم لازم يكون ٤ أرقام بالظبط'); return; }
+  if (p1 !== p2) { toast('التأكيد مش مطابق'); return; }
+  state.settings.pinSalt = pinSalt();
+  state.settings.pinHash = await pinHash(p1, state.settings.pinSalt);
+  pinUnlocked = true;
+  save(); closeSheet(); render();
+  toast('اتفعل القفل — هيطلبه كل مرة تفتح');
+}
+
+function openPinRemoveSheet() {
+  openSheet(`${sheetHeader('إلغاء القفل', 'اكتب الرقم الحالي للتأكيد')}
+    <div class="field"><label>الرقم الحالي</label><input id="pinCur" class="input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-autofocus></div>
+    <button class="btn danger" data-act="pin-remove" style="width:100%">إلغاء القفل</button>
+    <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">تراجع</button></div>`);
+}
+
+async function removePinFromSheet() {
+  const cur = String(normDigits((document.getElementById('pinCur') || {}).value || '')).trim();
+  const h = await pinHash(cur, state.settings.pinSalt);
+  if (h !== state.settings.pinHash) { toast('الرقم غلط'); return; }
+  delete state.settings.pinHash;
+  delete state.settings.pinSalt;
+  save(); closeSheet(); render();
+  toast('اتلغى القفل');
+}
+
+function pinSettingsCardHTML() {
+  const has = pinSet();
+  return `<div class="card pad" style="margin-bottom:14px">
+    <div class="row" style="gap:12px">
+      <span class="ic">${ic('alert')}</span>
+      <span class="tx grow"><span class="t1">قفل التطبيق</span><span class="t2">${has ? 'مفعّل — يطلب الرقم السري عند الفتح' : 'غير مفعّل — قفل مصاريفك برقم سري'}</span></span>
+    </div>
+    <div class="row" style="gap:8px;margin-top:10px">
+      <button class="btn ${has ? 'ghost' : ''}" data-act="pin-set-open" style="flex:1;padding:9px">${has ? 'تغيير الرقم' : 'فعّل القفل'}</button>
+      ${has ? `<button class="btn ghost" data-act="pin-remove-open" style="flex:1;padding:9px">إلغاء القفل</button>` : ''}
+    </div>
+  </div>`;
+}
+
+/* ============================ أكتر ما صرفت عليه ============================ */
+function topNotesSectionHTML(key) {
+  const freq = {};
+  state.tx.forEach(t => {
+    if (t.type !== 'expense' || !t.note || monthOf(t.date) !== key) return;
+    const n = String(t.note).trim().replace(/\s+/g, ' ');
+    if (n.length < 2) return;
+    if (!freq[n]) freq[n] = { n, total: 0, count: 0 };
+    freq[n].total += Number(t.amount) || 0;
+    freq[n].count++;
+  });
+  const top = Object.values(freq).sort((a, b) => b.total - a.total).slice(0, 6);
+  if (!top.length) return '';
+  const max = Math.max.apply(null, top.map(x => x.total).concat([1]));
+  return `<div class="section"><div class="section-head"><h2>أكتر ما صرفت عليه</h2><span class="tiny muted">${monthLabel(key)}</span></div>
+    <div class="card pad">
+      ${top.map(x => `<div style="margin-bottom:12px">
+        <div class="row" style="justify-content:space-between"><span class="small" style="font-weight:700">${esc(x.n)}</span><span class="small tnum">${money(x.total)}${x.count > 1 ? ` <span class="tiny muted">×${x.count}</span>` : ''}</span></div>
+        <div class="progress" style="height:6px;margin-top:5px"><i style="width:${clamp((x.total / max) * 100, 3, 100)}%"></i></div>
+      </div>`).join('')}
+    </div></div>`;
+}
+
+/* ============================ تذكير تسجيل النهاردة ============================ */
+function todayNudgeHTML() {
+  if (month !== monthKey() || !state.tx.length) return '';
+  if (state.tx.some(t => t.date === todayStr())) return '';
+  return `<button class="card pad" data-act="add" style="display:block;width:100%;text-align:right;cursor:pointer;border:1.5px dashed rgba(14,124,102,.45);background:rgba(14,124,102,.05)">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span class="small" style="font-weight:700;display:inline-flex;align-items:center;gap:6px">${ic('receipt')} لسه ما سجلتش النهاردة</span>
+      <span class="tiny" style="color:var(--brand);font-weight:800">سجّل دلوقتي ←</span>
+    </div>
+  </button>`;
+}
+
+/* ============================ حقن الجولة 9 ============================ */
+const _renderCore9 = render;
+render = function () {
+  _renderCore9();
+  try {
+    const root = document.getElementById('view');
+    if (!root) return;
+    if (view === 'home') {
+      const nudge = todayNudgeHTML();
+      if (nudge) {
+        const first = root.querySelector('main.page .section');
+        if (first) first.insertAdjacentHTML('beforebegin', '<div class="section">' + nudge + '</div>');
+      }
+    } else if (view === 'reports') {
+      const main = root.querySelector('main.page') || root;
+      const tn = topNotesSectionHTML(month);
+      if (tn) main.insertAdjacentHTML('beforeend', tn);
+    } else if (view === 'settings') {
+      const firstCard = root.querySelector('.card.pad');
+      if (firstCard) firstCard.insertAdjacentHTML('afterend', pinSettingsCardHTML());
+    }
+  } catch (e) { console.error('extras9', e); }
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  switch (el.dataset.act) {
+    case 'pin-set-open': openPinSetSheet(); break;
+    case 'pin-save': savePinFromSheet(); break;
+    case 'pin-remove-open': openPinRemoveSheet(); break;
+    case 'pin-remove': removePinFromSheet(); break;
+    case 'pk': {
+      if (pinEntry.length >= 4) return;
+      pinEntry += el.dataset.v;
+      pinDotsUpdate();
+      if (pinEntry.length === 4) setTimeout(pinTryUnlock, 120);
+      break;
+    }
+    case 'pk-del': pinEntry = pinEntry.slice(0, -1); pinDotsUpdate(); break;
+    case 'pk-forgot': {
+      const err = document.getElementById('pinErr');
+      if (err) err.innerHTML = 'مفيش استرجاع للرقم — امسح بيانات التطبيق من إعدادات جهازك وهتبدأ من الأول';
+      break;
+    }
+    default: return;
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && pinSet()) pinUnlocked = false;
+  if (document.visibilityState === 'visible' && pinSet() && !pinUnlocked && appBooted) showPinLock();
+});
+
+// خط أنيميشن الغلط
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '@keyframes pinShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}';
+  document.head.appendChild(st);
+})();
+
+/* ============================ إقلاع مع القفل ============================ */
+const _initCore9 = init;
+if (pinStoredRaw()) {
+  appBooted = false;
+  // حمّل الحالة بصمت لعرض الخلفية تحت القفل
+  state = loadState();
+  applyTheme();
+  showPinLock();
+} else {
+  appBooted = true;
+  _initCore9();
+}
