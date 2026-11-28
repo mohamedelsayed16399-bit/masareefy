@@ -412,3 +412,24 @@ textarea.input{min-height:70px;resize:vertical}
 .due-name{flex:1;min-width:0;font-size:13px;font-weight:700;display:flex;flex-direction:column;gap:1px}
 .due-name i{font-style:normal;font-size:10px;color:var(--muted);font-weight:600}
 .due-amt{font-size:12.5px;font-weight:800;color:var(--ink-2);white-space:nowrap}
+
+/* ---------- round 5 ---------- */
+.wk-v{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+.wk-v span{font-size:13px;font-weight:700;color:var(--muted)}
+.wk-badge{font-size:11px;font-weight:800;padding:5px 9px;border-radius:9px;white-space:nowrap}
+.wk-badge.good{background:var(--brand-soft);color:var(--brand)}
+.wk-badge.bad{background:var(--danger-soft);color:var(--danger)}
+.wk-bars{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:14px;height:58px}
+.wk-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%}
+.wk-bar{width:100%;max-width:26px;border-radius:6px;background:var(--brand-2);opacity:.85}
+.wk-bar.fut{background:var(--line);opacity:1}
+.wk-col span{font-size:9.5px;color:var(--muted);font-weight:700}
+.goals-strip{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.goal-mini{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.goal-mini b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.goal-mini .tiny{font-size:9.5px;white-space:nowrap}
+.goal-mini .row{flex-wrap:nowrap}
+.rec-row{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rec-row:last-child{border-bottom:0;padding-bottom:0}
+.rec-row .avatar{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex:none}
+.rec-row b{font-size:13px}
