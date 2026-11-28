@@ -562,6 +562,7 @@ function renderHome() {
   <main class="page">
     ${installBannerHTML()}
     ${dailyAllowHTML(key) ? `<div class="section">${dailyAllowHTML(key)}</div>` : ''}
+    ${dueFixedHTML() ? `<div class="section">${dueFixedHTML()}</div>` : ''}
     <div class="section">
       <div class="section-head"><h2>ملاحظات ذكية</h2>${insightsFor(key).length > 2 ? `<button class="link" data-act="all-insights">كل الملاحظات ←</button>` : '<span class="tiny muted">بتتحسب من بياناتك</span>'}</div>
       ${insightsFor(key).length ? `<div class="insights">${insightsFor(key).slice(0, 2).map(insightCardHTML).join('')}</div>` : `<div class="card pad small muted">سجّل عملياتك أول بأول، وهنا هتلاقي تحليل لمصاريفك ونصايح توفر.</div>`}
@@ -650,7 +651,7 @@ function defaultDateForMonth() {
   return month + '-' + String(day).padStart(2, '0');
 }
 
-function openTxSheet(tx) {
+function openTxSheet(tx, presetDate) {
   const editing = !!tx;
   const type = tx ? tx.type : 'expense';
   sheetForm = {
@@ -658,7 +659,7 @@ function openTxSheet(tx) {
     id: tx ? tx.id : null,
     type,
     cat: tx ? tx.cat : 'food',
-    date: tx ? tx.date : defaultDateForMonth(),
+    date: tx ? tx.date : (presetDate || defaultDateForMonth()),
     amount: tx ? String(tx.amount) : '',
     note: tx ? (tx.note || '') : '',
     method: tx ? (tx.method || 'cash') : 'cash'
@@ -968,6 +969,7 @@ function openFixedSheet() {
     <div class="field"><label for="fxTitle">الاسم</label><input id="fxTitle" data-autofocus class="input" maxlength="40" placeholder="مثال: الإنترنت"></div>
     <div class="field"><label for="fxAmount">المبلغ الشهري</label><input id="fxAmount" class="input" type="text" inputmode="decimal" placeholder="0"></div>
     <div class="field"><label for="fxCat">البند</label><select id="fxCat" class="input">${EXPENSE_CATS.map(c => `<option value="${c.id}" ${c.id === 'bills' ? 'selected' : ''}>${ic(c.icon)} ${c.name}</option>`).join('')}</select></div>
+    <div class="field"><label for="fxDay">يوم الاستحقاق في الشهر</label><input id="fxDay" class="input" type="number" inputmode="numeric" min="1" max="28" value="1"><div class="hint">هنفكرك تسجّله من أول اليوم ده كل شهر.</div></div>
     <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">إلغاء</button><button class="btn" data-act="save-fixed">حفظ</button></div>`);
 }
 
@@ -1105,6 +1107,10 @@ function renderReports() {
           <span class="tiny muted row" style="gap:5px"><i style="width:12px;height:3px;border-radius:2px;background:var(--muted);opacity:.6;display:inline-block"></i> ${monthLabel(addMonths(month, -1))}</span>
         </div>
       </div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>تقويم الصرف</h2><span class="tiny muted">اضغط أي يوم</span></div>
+      <div class="card pad">${heatmapHTML(month)}</div>
     </div>
     <div class="section">
       <div class="section-head"><h2>تفصيل البنود</h2><span class="tiny muted">${num(totalExp)} ج.م</span></div>
@@ -1438,6 +1444,8 @@ document.addEventListener('click', (e) => {
     case 'filter-type': txnFilter.type = v; render(); break;
     case 'toggle-scope': txnFilter.all = !txnFilter.all; render(); break;
     case 'cat-drill': openCatDrill(el.dataset.cat); break;
+    case 'day-drill': openDaySheet(Number(el.dataset.day)); break;
+    case 'add-day': openTxSheet(null, el.dataset.day); break;
     case 'share-image': shareMonthImage(); break;
     case 'filter-cat': txnFilter.cat = v; render(); break;
     case 'set-limit': openLimitSheet(el.dataset.cat); break;
@@ -1500,7 +1508,9 @@ document.addEventListener('click', (e) => {
       const cat = $('#fxCat').value;
       if (!title) { toast('اكتب اسم المصروف'); return; }
       if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح'); return; }
-      state.fixed.push({ id: uid(), title: title.slice(0, 40), amount, cat });
+      const dayEl = $('#fxDay');
+      const day = clamp(parseInt((dayEl && dayEl.value) || '1', 10) || 1, 1, 28);
+      state.fixed.push({ id: uid(), title: title.slice(0, 40), amount, cat, day });
       save(); closeSheet(); render(); toast('تم إضافة المصروف الثابت');
       break;
     }
@@ -1741,6 +1751,77 @@ function shareMonthImage() {
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
     toast('تم تنزيل صورة الملخص');
   }, 'image/png');
+}
+
+/* ============================ تقويم الصرف ============================ */
+function heatmapHTML(key) {
+  const dim = daysInMonth(key);
+  const [yy, mm] = key.split('-').map(Number);
+  const startOffset = (new Date(yy, mm - 1, 1).getDay() + 1) % 7; // السبت أول الأسبوع
+  const byDay = {};
+  for (const t of state.tx) {
+    if (t.type !== 'expense' || monthOf(t.date) !== key) continue;
+    const d = Number(String(t.date).slice(8, 10));
+    byDay[d] = (byDay[d] || 0) + (Number(t.amount) || 0);
+  }
+  const max = Math.max(1, ...Object.values(byDay));
+  const isNow = key === monthKey();
+  const todayD = new Date().getDate();
+  const heads = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
+  let cells = '';
+  for (let i = 0; i < startOffset; i++) cells += '<span class="hm-pad" aria-hidden="true"></span>';
+  for (let d = 1; d <= dim; d++) {
+    const v = byDay[d] || 0;
+    const r = v ? clamp(v / max, 0.16, 1) : 0;
+    const style = v ? `background:rgba(14,124,102,${(0.10 + r * 0.72).toFixed(2)});color:${r > 0.5 ? '#fff' : 'var(--ink)'};border-color:transparent` : '';
+    const today = isNow && d === todayD ? ' today' : '';
+    cells += `<button class="hm-cell${today}" data-act="day-drill" data-day="${d}" style="${style}" aria-label="${d} ${monthLabel(key)}${v ? ' — ' + money(v) : ''}">${d}${v ? `<span>${shortMoney(v)}</span>` : ''}</button>`;
+  }
+  return `<div class="hm">${heads.map(h => `<div class="hm-head">${h}</div>`).join('')}${cells}</div>
+  <div class="hm-legend"><span class="tiny muted">أقل</span>${[0.14, 0.34, 0.58, 0.85].map(a => `<i style="background:rgba(14,124,102,${a})"></i>`).join('')}<span class="tiny muted">أكثر</span></div>`;
+}
+
+function openDaySheet(day) {
+  const date = month + '-' + String(day).padStart(2, '0');
+  const list = state.tx.filter(t => t.date === date).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const exp = list.filter(t => t.type === 'expense').reduce((a, t) => a + Number(t.amount || 0), 0);
+  const inc = list.filter(t => t.type === 'income').reduce((a, t) => a + Number(t.amount || 0), 0);
+  const sub = [exp ? num(exp) + ' ج.م مصروف' : '', inc ? num(inc) + ' ج.م دخل' : ''].filter(Boolean).join(' · ') || 'مفيش عمليات';
+  openSheet(`${sheetHeader(dayLabel(date), sub)}
+    ${list.length ? `<div class="tx-list">${list.map(txRowHTML).join('')}</div>`
+      : `<div class="empty" style="padding:16px 6px"><div class="art">${ic('calendar','xl')}</div><h3>اليوم ده فاضي</h3><p>أضف اللي صرفته في ${dayLabel(date)}.</p></div>`}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="close-sheet">تمام</button>
+      <button class="btn" data-act="add-day" data-day="${date}">${ic('plus')} أضف في اليوم ده</button>
+    </div>`);
+}
+
+/* ============================ مصاريف ثابتة مستحقة ============================ */
+function dueFixedHTML() {
+  if (month !== monthKey() || !state.fixed.length) return '';
+  const today = new Date().getDate();
+  const due = state.fixed.filter(fx =>
+    (Number(fx.day) || 1) <= today &&
+    !state.tx.some(t => t.fixedId === fx.id && monthOf(t.date) === month)
+  );
+  if (!due.length) return '';
+  const total = due.reduce((a, f) => a + (Number(f.amount) || 0), 0);
+  return `<div class="card due-card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">
+      <div>
+        <div class="tiny muted" style="font-weight:700">مستحق عليك الشهر ده</div>
+        <div class="due-v">${num(total)} <span>ج.م</span></div>
+      </div>
+      <span class="due-badge">${due.length} مصروف ثابت</span>
+    </div>
+    <div class="due-list">
+      ${due.map(fx => `<div class="due-row">
+        <span class="due-name">${esc(fx.title)}<i>يوم ${Number(fx.day) || 1}</i></span>
+        <span class="tnum due-amt">${money(fx.amount)}</span>
+        <button class="btn sm" data-act="record-fixed" data-id="${fx.id}">سجّل</button>
+      </div>`).join('')}
+    </div>
+  </div>`;
 }
 
 /* ============================ التشغيل ============================ */
