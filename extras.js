@@ -717,4 +717,207 @@ document.addEventListener('click', (e) => {
   }
 });
 
+/* ============================ الأقساط ============================ */
+let planForm = { title: '', total: '', months: '' };
+
+function plansList() { if (!Array.isArray(state.installments)) state.installments = []; return state.installments; }
+function planPaidCount(p) { return state.tx.filter(t => t.planId === p.id).length; }
+function planDone(p) { return planPaidCount(p) >= (Number(p.months) || 1); }
+function activePlans() { return plansList().filter(p => !planDone(p)); }
+function planPaidThisMonth(p) { const mk = monthKey(); return state.tx.some(t => t.planId === p.id && monthOf(t.date) === mk); }
+function planRemaining(p) { return Math.max((Number(p.months) || 1) - planPaidCount(p), 0) * (Number(p.perMonth) || 0); }
+
+function plansCardHTML() {
+  const act = activePlans();
+  if (!act.length) return '';
+  const dueThisMonth = act.filter(p => !planPaidThisMonth(p));
+  const dueTotal = dueThisMonth.reduce((a, p) => a + (Number(p.perMonth) || 0), 0);
+  const remainAll = act.reduce((a, p) => a + planRemaining(p), 0);
+  return `<button class="card pad" data-act="plans" style="display:block;width:100%;text-align:right;cursor:pointer">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span class="tiny muted" style="font-weight:700">أقساط</span>
+      <span class="tiny muted">${act.length} ${act.length > 1 ? 'خطط شغالة' : 'خطة شغالة'} · اضغط للإدارة</span>
+    </div>
+    <div class="row" style="gap:8px;margin-top:9px">
+      <span style="flex:1;background:rgba(139,92,246,.08);border-radius:11px;padding:8px 10px"><span class="tiny muted">مستحق الشهر ده</span><br><b class="tnum" style="color:#7C3AED;font-size:15px">${money(dueTotal)}</b></span>
+      <span style="flex:1;background:var(--bg-2);border-radius:11px;padding:8px 10px"><span class="tiny muted">إجمالي الفاضل</span><br><b class="tnum" style="font-size:15px">${money(remainAll)}</b></span>
+    </div>
+  </button>`;
+}
+
+function planRowHTML(p) {
+  const paid = planPaidCount(p);
+  const months = Number(p.months) || 1;
+  const done = paid >= months;
+  const pctW = clamp((paid / months) * 100, 0, 100);
+  const thisMonth = planPaidThisMonth(p);
+  return `<div class="csv-row" style="align-items:center;${done ? 'opacity:.65' : ''}">
+    <span class="avatar" style="background:rgba(139,92,246,.12)">${ic('debts')}</span>
+    <div class="grow"><b>${esc(p.title)}</b>
+      <div class="tiny muted">${money(p.perMonth)} × ${months} شهر · فاضل ${money(planRemaining(p))}</div>
+      <div class="progress" style="height:5px;margin-top:5px;max-width:170px"><i style="width:${pctW}%;background:#7C3AED"></i></div>
+      <div class="tiny muted" style="margin-top:3px">${paid} من ${months} قسط${done ? ' · اكتمل' : ''}</div>
+    </div>
+    ${done ? '<span class="tiny" style="color:var(--ok);font-weight:800">خلصت</span>'
+      : thisMonth ? '<span class="tiny muted">اتسجل الشهر ده</span>'
+      : `<button class="btn ghost" data-act="pay-plan" data-id="${p.id}" style="padding:6px 10px;font-size:12px">سجّل قسط</button>`}
+    <button class="link" data-act="del-plan" data-id="${p.id}" style="color:var(--danger);font-size:12px">حذف</button>
+  </div>`;
+}
+
+function syncPlanFields() {
+  const t = document.getElementById('planTitle');
+  const a = document.getElementById('planTotal');
+  const m = document.getElementById('planMonths');
+  if (t) planForm.title = t.value;
+  if (a) planForm.total = a.value;
+  if (m) planForm.months = m.value;
+}
+
+function openPlansSheet() {
+  const act = activePlans();
+  const donePlans = plansList().filter(p => planDone(p));
+  const totalV = round2(evalAmount(planForm.total)) || 0;
+  const monthsV = parseInt(normDigits(planForm.months), 10) || 0;
+  const per = totalV > 0 && monthsV > 0 ? round2(totalV / monthsV) : 0;
+  openSheet(`${sheetHeader('الأقساط', act.length ? act.length + (act.length > 1 ? ' خطط شغالة' : ' خطة شغالة') : 'قسّط أي شراء كبير وتابع أقساطه هنا')}
+    <div class="field"><label>اسم القسط</label><input id="planTitle" class="input" data-autofocus maxlength="40" placeholder="مثال: موبايل جديد" autocomplete="off" value="${esc(planForm.title)}"></div>
+    <div class="row" style="gap:8px">
+      <div class="field" style="flex:1"><label>إجمالي المبلغ</label><input id="planTotal" class="input" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(planForm.total)}"></div>
+      <div class="field" style="flex:1"><label>عدد الشهور</label><input id="planMonths" class="input" inputmode="numeric" placeholder="12" autocomplete="off" value="${esc(planForm.months)}"></div>
+    </div>
+    <div class="tiny muted" id="planPer" style="margin:-4px 2px 12px">${per > 0 ? 'القسط الشهري: ' + money(per) + ' — يتسجل من أول الشهر الجاري' : 'اكتب المبلغ والشهور وهنحسب القسط الشهري'}</div>
+    <button class="btn" data-act="save-plan" style="width:100%;margin-bottom:14px">ابدأ خطة التقسيط</button>
+    ${act.length ? `<div class="tiny muted" style="font-weight:700;margin:0 2px 8px">شغالة (${act.length})</div><div class="csv-preview">${act.map(planRowHTML).join('')}</div>`
+      : `<div class="empty" style="padding:14px 6px"><h3 style="font-size:15px">مفيش أقساط شغالة</h3><p>أي شراء بالتقسيط سجّله هنا، وكل شهر سجّل القسط بضغطة وهو يتحسب في مصاريفك.</p></div>`}
+    ${donePlans.length ? `<div class="tiny muted" style="font-weight:700;margin:12px 2px 8px">مكتملة (${donePlans.length})</div><div class="csv-preview">${donePlans.map(planRowHTML).join('')}</div>` : ''}
+    <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">تمام</button></div>`);
+}
+
+function savePlanFromSheet() {
+  syncPlanFields();
+  const title = String(planForm.title || '').trim();
+  if (!title) { toast('اكتب اسم القسط'); const el = document.getElementById('planTitle'); if (el) el.focus(); return; }
+  let total = round2(evalAmount(planForm.total));
+  if (!isFinite(total)) total = round2(parseFloat(String(normDigits(planForm.total)).replace(',', '.')));
+  if (!total || total <= 0) { toast('اكتب إجمالي مبلغ صحيح'); return; }
+  if (total > 100000000) { toast('المبلغ كبير جدًا'); return; }
+  const months = parseInt(normDigits(planForm.months), 10);
+  if (!months || months < 1 || months > 120) { toast('عدد الشهور من 1 لـ 120'); return; }
+  const perMonth = round2(total / months);
+  plansList().push({ id: uid(), title: title.slice(0, 40), total, months, perMonth, cat: 'debts', startKey: monthKey(), createdAt: Date.now() });
+  planForm = { title: '', total: '', months: '' };
+  vibrate(); save(); render(); openPlansSheet();
+  toast('بدأت خطة ' + title + ' — قسط شهري ' + money(perMonth));
+}
+
+function payPlan(id) {
+  const p = plansList().find(x => x.id === id);
+  if (!p || planDone(p) || planPaidThisMonth(p)) return;
+  const n = planPaidCount(p) + 1;
+  state.tx.push({ id: uid(), type: 'expense', amount: Number(p.perMonth) || 0, cat: 'debts', date: todayStr(), note: 'قسط ' + n + ' — ' + p.title, method: 'cash', planId: p.id, createdAt: Date.now() });
+  vibrate(); save(); render(); openPlansSheet();
+  toast(n >= (Number(p.months) || 1) ? 'آخر قسط في ' + p.title + ' — خلصت!' : 'اتسجل قسط ' + n + ' من ' + (Number(p.months) || 1));
+}
+
+function deletePlan(id) {
+  const p = plansList().find(x => x.id === id);
+  state.installments = plansList().filter(x => x.id !== id);
+  save(); render(); openPlansSheet();
+  toast('اتحذف القسط' + (p ? ' (' + esc(p.title) + ')' : '') + ' — العمليات المسجلة فضلت زي ما هي');
+}
+
+/* ============================ اقتراحات الملاحظات ============================ */
+const _renderTxSheetCore8 = renderTxSheet;
+renderTxSheet = function () {
+  _renderTxSheetCore8();
+  try { injectNoteChips(); } catch (e) { console.error('noteChips', e); }
+};
+
+function injectNoteChips() {
+  const noteInput = document.getElementById('fNote');
+  if (!noteInput || typeof sheetForm === 'undefined' || !sheetForm || sheetForm.editing) return;
+  const wrap = noteInput.closest('.field');
+  if (!wrap) return;
+  const old = document.getElementById('noteChips');
+  if (old) old.remove();
+  const since = addMonths(monthKey(), -3) + '-01';
+  const freq = {};
+  state.tx.forEach(t => {
+    if (t.type !== sheetForm.type || t.cat !== sheetForm.cat || !t.note || !t.date || t.date < since) return;
+    const n = String(t.note).trim();
+    if (n.length < 2) return;
+    freq[n] = (freq[n] || 0) + 1;
+  });
+  const top = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 5);
+  if (!top.length) return;
+  const div = document.createElement('div');
+  div.id = 'noteChips';
+  div.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px';
+  div.innerHTML = top.map(n => `<button type="button" data-act="note-chip" data-v="${esc(n)}" style="padding:5px 10px;border-radius:999px;background:var(--bg-2);font-size:11.5px;font-weight:700;color:var(--muted)">${esc(n)}${freq[n] > 1 ? ' ×' + freq[n] : ''}</button>`).join('');
+  wrap.appendChild(div);
+}
+
+/* ============================ حقن الجولة 8 ============================ */
+const _renderCore8 = render;
+render = function () {
+  _renderCore8();
+  try {
+    if (view !== 'home') return;
+    const root = document.getElementById('view');
+    if (!root) return;
+    const pc = plansCardHTML();
+    if (!pc) return;
+    const debtBtn = root.querySelector('[data-act="debts"]');
+    const wk = root.querySelector('.wk');
+    const anchor = (debtBtn && debtBtn.closest('.section')) || (wk && wk.closest('.section')) || root.querySelector('.section');
+    if (anchor) anchor.insertAdjacentHTML('afterend', '<div class="section">' + pc + '</div>');
+  } catch (e) { console.error('extras8', e); }
+};
+
+const _insightsCore8 = insightsFor;
+insightsFor = function (key) {
+  const out = _insightsCore8(key);
+  try {
+    if (key === monthKey()) {
+      const act = activePlans();
+      if (act.length) {
+        const remain = act.reduce((a, p) => a + planRemaining(p), 0);
+        const dueM = act.filter(p => !planPaidThisMonth(p)).reduce((a, p) => a + (Number(p.perMonth) || 0), 0);
+        if (dueM > 0) out.push({ tone: 'warn', icon: 'debts', title: 'عندك أقساط مستحقة الشهر ده', text: `فاضل أقساط بـ <b>${money(dueM)}</b> الشهر ده${act.length > 1 ? ' في ' + act.length + ' خطط' : ''}. سجّلها من كارت الأقساط في الرئيسية.` });
+        else if (remain > 0) out.push({ tone: 'good', icon: 'target', title: 'أقساطك مسجلة الشهر ده', text: `برافو، كل أقساط الشهر اتسجلت. إجمالي الفاضل من الأقساط <b>${money(remain)}</b>.` });
+      }
+    }
+  } catch (e) {}
+  return out;
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  switch (el.dataset.act) {
+    case 'plans': planForm = { title: '', total: '', months: '' }; openPlansSheet(); break;
+    case 'save-plan': savePlanFromSheet(); break;
+    case 'pay-plan': payPlan(el.dataset.id); break;
+    case 'del-plan': deletePlan(el.dataset.id); break;
+    case 'note-chip': {
+      const inp = document.getElementById('fNote');
+      if (inp) { inp.value = el.dataset.v || ''; inp.focus(); }
+      break;
+    }
+    default: return;
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (!e.target || (e.target.id !== 'planTotal' && e.target.id !== 'planMonths')) return;
+  const t = document.getElementById('planTotal');
+  const m = document.getElementById('planMonths');
+  const hint = document.getElementById('planPer');
+  if (!t || !m || !hint) return;
+  const totalV = round2(evalAmount(t.value)) || 0;
+  const monthsV = parseInt(normDigits(m.value), 10) || 0;
+  hint.textContent = totalV > 0 && monthsV > 0 ? 'القسط الشهري: ' + money(round2(totalV / monthsV)) + ' — يتسجل من أول الشهر الجاري' : 'اكتب المبلغ والشهور وهنحسب القسط الشهري';
+});
+
 init();
