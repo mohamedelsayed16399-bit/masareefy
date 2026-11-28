@@ -393,3 +393,22 @@ textarea.input{min-height:70px;resize:vertical}
 .proj-badge{font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:10px;white-space:nowrap;margin-bottom:4px}
 .proj-badge.good{background:var(--brand-soft);color:var(--brand)}
 .proj-badge.bad{background:var(--danger-soft);color:var(--danger)}
+
+/* ---------- round 4 ---------- */
+.hm{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.hm-head{font-size:10px;color:var(--muted);text-align:center;font-weight:700;padding-bottom:2px}
+.hm-pad{aspect-ratio:1}
+.hm-cell{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--card-2);font:inherit;font-size:11.5px;font-weight:700;color:var(--ink-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0;line-height:1.1}
+.hm-cell span{font-size:8px;font-weight:600;opacity:.85}
+.hm-cell.today{outline:2px solid var(--brand);outline-offset:1px}
+.hm-legend{display:flex;align-items:center;gap:5px;justify-content:flex-start;margin-top:10px}
+.hm-legend i{width:16px;height:9px;border-radius:3px;display:inline-block}
+.due-card{background:linear-gradient(160deg,var(--warn-soft) 0%,var(--card) 62%);border-color:color-mix(in srgb,var(--warn) 26%,var(--line))}
+.due-v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px}
+.due-v span{font-size:13px;font-weight:700;color:var(--muted)}
+.due-badge{font-size:11px;font-weight:800;background:var(--card);border:1px solid var(--line);color:var(--warn);padding:5px 9px;border-radius:9px;white-space:nowrap}
+.due-list{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.due-row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+.due-name{flex:1;min-width:0;font-size:13px;font-weight:700;display:flex;flex-direction:column;gap:1px}
+.due-name i{font-style:normal;font-size:10px;color:var(--muted);font-weight:600}
+.due-amt{font-size:12.5px;font-weight:800;color:var(--ink-2);white-space:nowrap}
