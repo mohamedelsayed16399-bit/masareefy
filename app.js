@@ -157,7 +157,7 @@ function defaultState() {
   return {
     v: 1,
     createdAt: new Date().toISOString(),
-    settings: { income: 0, name: '', theme: 'auto', onboarded: false, installDismissed: false },
+    settings: { income: 0, name: '', theme: 'auto', onboarded: false, installDismissed: false, rollover: false },
     tx: [],
     budgets: {},
     fixed: [],
@@ -224,6 +224,36 @@ function spendByCat(key, type = 'expense') {
 }
 function budgetTotal() {
   return Object.values(state.budgets).reduce((a, b) => a + (Number(b) || 0), 0);
+}
+/* ترحيل الميزانية: الفايض أو التجاوز من الشهر اللي فات */
+function carryRaw(key) {
+  const prevKey = addMonths(key, -1);
+  const prevSpend = spendByCat(prevKey);
+  const out = {};
+  EXPENSE_CATS.forEach(c => {
+    const lim = Number(state.budgets[c.id]) || 0;
+    if (!lim) return;
+    const left = round2(lim - (prevSpend[c.id] || 0));
+    if (Math.abs(left) >= 0.01) out[c.id] = left;
+  });
+  return out;
+}
+function carryFor(key) {
+  return state.settings.rollover ? carryRaw(key) : {};
+}
+function carrySumFor(key) {
+  return round2(Object.values(carryFor(key)).reduce((a, b) => a + b, 0));
+}
+function carryRawPos(key) {
+  return round2(Object.values(carryRaw(key)).filter(v => v > 0).reduce((a, b) => a + b, 0));
+}
+function limitFor(catId, key) {
+  const base = Number(state.budgets[catId]) || 0;
+  const carry = carryFor(key)[catId] || 0;
+  return round2(Math.max(base + carry, 0));
+}
+function budgetTotalFor(key) {
+  return round2(Math.max(budgetTotal() + carrySumFor(key), 0));
 }
 function catOf(t) { return CAT[t.cat] || (t.type === 'income' ? INCOME_CATS[INCOME_CATS.length - 1] : EXPENSE_CATS[EXPENSE_CATS.length - 1]); }
 
@@ -354,16 +384,16 @@ function insightsFor(key) {
   const out = [];
 
   // تجاوز ميزانية
-  const overCats = EXPENSE_CATS.filter(c => state.budgets[c.id] > 0 && (byCat[c.id] || 0) > state.budgets[c.id]);
+  const overCats = EXPENSE_CATS.filter(c => state.budgets[c.id] > 0 && (byCat[c.id] || 0) > limitFor(c.id, key));
   if (overCats.length) {
     const c = overCats[0];
-    out.push({ tone: 'bad', icon: 'alert', title: 'تجاوزت ميزانية ' + c.name, text: `صرفت <b>${money(byCat[c.id])}</b> من أصل <b>${money(state.budgets[c.id])}</b>. ${overCats.length > 1 ? 'وفي ' + (overCats.length - 1) + ' بنود تانية تجاوزت كمان.' : 'خفّف الصرف فيه باقي الشهر.'}` });
+    out.push({ tone: 'bad', icon: 'alert', title: 'تجاوزت ميزانية ' + c.name, text: `صرفت <b>${money(byCat[c.id])}</b> من أصل <b>${money(limitFor(c.id, key))}</b>. ${overCats.length > 1 ? 'وفي ' + (overCats.length - 1) + ' بنود تانية تجاوزت كمان.' : 'خفّف الصرف فيه باقي الشهر.'}` });
   }
   // قرب الميزانية
-  const nearCats = EXPENSE_CATS.filter(c => state.budgets[c.id] > 0 && (byCat[c.id] || 0) <= state.budgets[c.id] && (byCat[c.id] || 0) >= state.budgets[c.id] * 0.85);
+  const nearCats = EXPENSE_CATS.filter(c => state.budgets[c.id] > 0 && (byCat[c.id] || 0) <= limitFor(c.id, key) && (byCat[c.id] || 0) >= limitFor(c.id, key) * 0.85);
   if (nearCats.length) {
     const c = nearCats[0];
-    out.push({ tone: 'warn', icon: 'bell', title: 'قربت من حد ' + c.name, text: `فاضل <b>${money(state.budgets[c.id] - byCat[c.id])}</b> بس في الميزانية.` });
+    out.push({ tone: 'warn', icon: 'bell', title: 'قربت من حد ' + c.name, text: `فاضل <b>${money(limitFor(c.id, key) - byCat[c.id])}</b> بس في الميزانية.` });
   }
   // توقع نهاية الشهر
   if (inc > 0 && elapsed >= 3 && t.exp > 0) {
@@ -460,8 +490,9 @@ function donutHTML(key) {
 
 function budgetPreviewHTML(key) {
   const byCat = spendByCat(key);
+  const carry = carryFor(key);
   const rows = EXPENSE_CATS.filter(c => state.budgets[c.id] > 0)
-    .map(c => ({ c, limit: state.budgets[c.id], spent: byCat[c.id] || 0, p: clamp(((byCat[c.id] || 0) / state.budgets[c.id]) * 100, 0, 100) }))
+    .map(c => ({ c, limit: limitFor(c.id, key), carry: carry[c.id] || 0, spent: byCat[c.id] || 0, p: clamp(((byCat[c.id] || 0) / Math.max(limitFor(c.id, key), 1)) * 100, 0, 100) }))
     .sort((a, b) => b.p - a.p).slice(0, 3);
   if (!rows.length) {
     return `<div class="card pad">
@@ -475,7 +506,7 @@ function budgetPreviewHTML(key) {
   return `<div class="card pad">${rows.map(r => `
     <div style="margin-bottom:12px">
       <div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <div class="row" style="gap:7px"><span>${ic(r.c.icon)}</span><b style="font-size:12.5px">${esc(r.c.name)}</b></div>
+        <div class="row" style="gap:7px"><span>${ic(r.c.icon)}</span><b style="font-size:12.5px">${esc(r.c.name)}</b>${r.carry ? `<span class="tiny" style="font-weight:700;color:${r.carry > 0 ? 'var(--brand)' : 'var(--danger)'}">${r.carry > 0 ? '+' : '−'}${num(Math.abs(r.carry))}</span>` : ''}</div>
         <div class="small muted tnum">${num(r.spent)} / ${num(r.limit)}</div>
       </div>
       <div class="progress"><i class="${r.p >= 100 ? 'over' : (r.p >= 85 ? 'warn' : '')}" style="width:${r.p}%"></i></div>
@@ -528,7 +559,8 @@ function dailyAllowHTML(key) {
   if (key !== monthKey()) return '';
   const t = totals(key);
   const inc = monthIncome(key) || t.inc;
-  const total = budgetTotal();
+  const total = budgetTotalFor(key);
+  const carrySum = carrySumFor(key);
   const cap = total > 0 ? total : inc;
   if (!cap) return '';
   const left = Math.max(cap - t.exp, 0);
@@ -553,6 +585,7 @@ function dailyAllowHTML(key) {
       <span class="tiny ${todaySpent > perDay ? 'tone-bad' : 'muted'}">${daysLeft > 0 ? 'فاضل ' + daysLeft + ' يوم' : 'آخر يوم في الشهر'}</span>
     </div>
     <div class="tiny muted" style="margin-top:6px">محسوب على ${total > 0 ? 'ميزانيتك' : 'دخلك'} المتبقي (${money(left)})</div>
+    ${Math.abs(carrySum) >= 0.01 ? `<div class="tiny muted" style="margin-top:4px">${carrySum > 0 ? 'منها ' + money(carrySum) + ' مرحّل من الشهر اللي فات' : 'مخصوم منها ' + money(Math.abs(carrySum)) + ' تجاوز الشهر اللي فات'}</div>` : ''}
   </div>`;
 }
 
@@ -854,7 +887,8 @@ function suggestBudgets() {
 
 function renderBudget() {
   const byCat = spendByCat(month);
-  const total = budgetTotal();
+  const total = budgetTotalFor(month);
+  const carrySum = carrySumFor(month);
   const inc = monthIncome(month);
   const spentAll = Object.values(byCat).reduce((a, b) => a + b, 0);
   const usedPct = total > 0 ? clamp((spentAll / total) * 100, 0, 100) : 0;
@@ -871,24 +905,32 @@ function renderBudget() {
         <span class="tiny ${spentAll > total ? 'tone-bad' : 'tone-good'}">${spentAll > total ? 'تجاوزت بـ ' + money(spentAll - total) : 'فاضل ' + money(total - spentAll)}</span>
       </div>
       ${inc > 0 ? `<div class="tiny muted" style="margin-top:8px">${total > inc ? 'تنبيه: الميزانية أكبر من دخلك بـ ' + money(total - inc) : 'من دخل شهري ' + money(inc) + ' — غير المخصص ' + money(inc - total)}</div>` : ''}
+      ${Math.abs(carrySum) >= 0.01 ? `<div class="tiny ${carrySum > 0 ? 'muted' : 'tone-bad'}" style="margin-top:6px">${carrySum > 0 ? 'منها ' + money(carrySum) + ' مرحّل من ' + monthLabel(addMonths(month, -1)) : 'مخصوم منها ' + money(Math.abs(carrySum)) + ' تجاوز الشهر اللي فات'}</div>` : ''}
     </div>
     <div class="row" style="gap:8px;margin-bottom:14px">
       <button class="btn soft grow" data-act="smart-budget">${ic('sparkles')} توزيع تلقائي</button>
       <button class="btn ghost grow" data-act="edit-budget">${ic('edit')} تعديل يدوي</button>
     </div>
+    ${state.settings.rollover
+      ? `<div class="card pad" style="margin-bottom:14px"><div class="row" style="gap:10px;align-items:flex-start"><span style="color:var(--brand)">${ic('save')}</span><div class="grow"><b class="small">ترحيل الفايض مفعّل</b><div class="tiny muted" style="margin-top:3px">المتبقي من ميزانية كل بند بينتقل للشهر اللي بعده، والتجاوز بيتخصم من الشهر الجديد.</div></div><button class="link tiny" data-act="toggle-rollover" style="font-weight:700;color:var(--brand)">إيقاف</button></div></div>`
+      : (carryRawPos(month) > 0
+        ? `<button class="card pad" data-act="toggle-rollover" style="display:block;width:100%;text-align:right;margin-bottom:14px;cursor:pointer"><div class="row" style="gap:10px;align-items:flex-start"><span style="color:var(--brand)">${ic('trendUp')}</span><div class="grow"><b class="small">فاضل من الشهر اللي فات ${money(carryRawPos(month))}</b><div class="tiny muted" style="margin-top:3px">فعّل ترحيل الفايض عشان المتبقي من كل بند يتحسب في ميزانية الشهر ده.</div></div><span class="tiny" style="color:var(--brand);font-weight:700">تفعيل</span></div></button>`
+        : '')}
     <div class="section">
       <div class="section-head"><h2>حدود البنود</h2><span class="tiny muted">${cats.filter(c => state.budgets[c.id] > 0).length} بند بحد</span></div>
       <div class="card pad">
         ${cats.length ? cats.map(c => {
-          const limit = state.budgets[c.id] || 0;
+          const base = state.budgets[c.id] || 0;
+          const limit = limitFor(c.id, month);
+          const cr = carryFor(month)[c.id] || 0;
           const spent = byCat[c.id] || 0;
-          const p = limit > 0 ? clamp((spent / limit) * 100, 0, 100) : 0;
-          const over = limit > 0 && spent > limit;
+          const p = limit > 0 ? clamp((spent / limit) * 100, 0, 100) : (spent > 0 ? 100 : 0);
+          const over = base > 0 && spent > limit;
           return `<div class="cat-row">
             <span class="avatar" style="background:${c.color}1A">${ic(c.icon)}</span>
             <div class="body">
-              <div class="l1"><span>${esc(c.name)}</span><span>${limit > 0 ? num(spent) + ' من ' + num(limit) : num(spent) + ' بدون حد'}</span></div>
-              ${limit > 0 ? `<div class="progress"><i class="${over ? 'over' : (p >= 85 ? 'warn' : '')}" style="width:${p}%"></i></div>
+              <div class="l1"><span>${esc(c.name)}${cr ? ` <span class="tiny" style="color:${cr > 0 ? 'var(--brand)' : 'var(--danger)'}">(${cr > 0 ? 'مرحّل +' : 'مرحّل −'}${num(Math.abs(cr))})</span>` : ''}</span><span>${base > 0 ? num(spent) + ' من ' + num(limit) : num(spent) + ' بدون حد'}</span></div>
+              ${base > 0 ? `<div class="progress"><i class="${over ? 'over' : (p >= 85 ? 'warn' : '')}" style="width:${p}%"></i></div>
               <div class="l2"><span class="${over ? 'tone-bad' : ''}">${over ? 'تجاوزت ' + money(spent - limit) : 'فاضل ' + money(limit - spent)}</span><span>${pct(p)}</span></div>`
               : `<div class="l2"><span>حدد ميزانية للبند ده</span><button class="link tiny" style="font-weight:700;color:var(--brand)" data-act="set-limit" data-cat="${c.id}">تحديد</button></div>`}
             </div>
@@ -1285,6 +1327,11 @@ function renderSettings() {
         <span class="tx"><span class="t1">الدخل الشهري</span><span class="t2">${inc > 0 ? money(inc) + ' — يُستخدم كمرجع للميزانية' : 'حدّده عشان تعرف المتبقي وتوقعات الشهر'}</span></span>
         <span class="arrow">${ic('edit')}</span>
       </button>
+      <button class="setting" data-act="toggle-rollover">
+        <span class="ic">${ic('save')}</span>
+        <span class="tx"><span class="t1">ترحيل فايض الميزانية</span><span class="t2">${state.settings.rollover ? 'مفعّل — المتبقي من كل بند بينتقل للشهر اللي بعده' : 'متوقف — كل شهر بيبدأ بميزانيته من الأول'}</span></span>
+        <span class="arrow" style="${state.settings.rollover ? 'color:var(--brand);font-weight:800' : ''}">${state.settings.rollover ? '✓' : '←'}</span>
+      </button>
       <div class="setting" style="display:block;padding-bottom:6px">
         <div class="row" style="gap:12px;margin-bottom:10px">
           <span class="ic">${ic('moon')}</span>
@@ -1575,6 +1622,7 @@ document.addEventListener('click', (e) => {
       save(); closeSheet(); render(); toast('تم حفظ الدخل');
       break;
     }
+    case 'toggle-rollover': state.settings.rollover = !state.settings.rollover; save(); render(); toast(state.settings.rollover ? 'تم تفعيل ترحيل الفايض' : 'تم إيقاف ترحيل الفايض'); break;
     case 'set-theme': state.settings.theme = v; save(); applyTheme(); render(); break;
     case 'export-csv': exportCSV(); break;
     case 'export-json': exportJSON(); break;
@@ -1691,4 +1739,4 @@ function init() {
       navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err));
     });
   }
-                  }
+             }
