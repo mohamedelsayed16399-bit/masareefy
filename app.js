@@ -506,11 +506,45 @@ function insightCardHTML(i) {
   </div>`;
 }
 
+
+function dailyAllowHTML(key) {
+  if (key !== monthKey()) return '';
+  const t = totals(key);
+  const inc = monthIncome(key) || t.inc;
+  const total = budgetTotal();
+  const cap = total > 0 ? total : inc;
+  if (!cap) return '';
+  const left = Math.max(cap - t.exp, 0);
+  const dim = daysInMonth(key);
+  const elapsed = daysElapsed(key);
+  const daysLeft = Math.max(dim - elapsed, 0);
+  const perDay = daysLeft > 0 ? left / daysLeft : left;
+  const todaySpent = state.tx.filter(x => x.type === 'expense' && x.date === todayStr()).reduce((a, x) => a + x.amount, 0);
+  const p = perDay > 0 ? clamp((todaySpent / perDay) * 100, 0, 100) : (todaySpent > 0 ? 100 : 0);
+  const cls = p >= 100 ? 'over' : (p >= 80 ? 'warn' : '');
+  return `<div class="card pad daily-card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <div class="tiny muted" style="font-weight:700">مصروف اليوم المتاح</div>
+        <div class="daily-val tnum">${num(Math.round(perDay))} <small>ج.م</small></div>
+      </div>
+      <div class="daily-ico">${ic('target')}</div>
+    </div>
+    <div class="progress" style="margin-top:10px"><i class="${cls}" style="width:${p}%"></i></div>
+    <div class="row" style="justify-content:space-between;margin-top:7px">
+      <span class="tiny muted">صرفت النهاردة ${money(todaySpent)}</span>
+      <span class="tiny ${todaySpent > perDay ? 'tone-bad' : 'muted'}">${daysLeft > 0 ? 'فاضل ' + daysLeft + ' يوم' : 'آخر يوم في الشهر'}</span>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">محسوب على ${total > 0 ? 'ميزانيتك' : 'دخلك'} المتبقي (${money(left)})</div>
+  </div>`;
+}
+
 function renderHome() {
   const key = month;
   return `${heroHTML()}
   <main class="page">
     ${installBannerHTML()}
+    ${dailyAllowHTML(key) ? `<div class="section">${dailyAllowHTML(key)}</div>` : ''}
     <div class="section">
       <div class="section-head"><h2>ملاحظات ذكية</h2>${insightsFor(key).length > 2 ? `<button class="link" data-act="all-insights">كل الملاحظات ←</button>` : '<span class="tiny muted">بتتحسب من بياناتك</span>'}</div>
       ${insightsFor(key).length ? `<div class="insights">${insightsFor(key).slice(0, 2).map(insightCardHTML).join('')}</div>` : `<div class="card pad small muted">سجّل عملياتك أول بأول، وهنا هتلاقي تحليل لمصاريفك ونصايح توفر.</div>`}
@@ -613,11 +647,21 @@ function openTxSheet(tx) {
   renderTxSheet();
 }
 
+function lastTx() {
+  const list = state.tx.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return list[0] || null;
+}
+
 function renderTxSheet() {
   const f = sheetForm;
   const cats = f.type === 'income' ? INCOME_CATS : EXPENSE_CATS;
   openSheet(`
     ${sheetHeader(f.editing ? 'تعديل العملية' : 'عملية جديدة', f.editing ? '' : 'سجّل مصروف أو دخل في ثواني')}
+    ${!f.editing && lastTx() ? `<button class="repeat-chip" data-act="repeat-last">
+      <span class="rc-ic">${ic('receipt')}</span>
+      <span class="rc-txt">كرر آخر عملية: ${esc(lastTx().note || catOf(lastTx()).name)}</span>
+      <span class="rc-amt tnum">${num(lastTx().amount)} ج.م</span>
+    </button>` : ''}
     <div class="seg" role="group" aria-label="نوع العملية">
       <button class="exp" data-act="set-type" data-v="expense" aria-pressed="${f.type === 'expense'}">مصروف</button>
       <button class="inc" data-act="set-type" data-v="income" aria-pressed="${f.type === 'income'}">دخل</button>
@@ -963,6 +1007,7 @@ function renderReports() {
   const series = monthSeries(6);
   const max = Math.max(...series.map(s => s.exp), 1);
   const byCat = spendByCat(month);
+  const prevByCat = spendByCat(addMonths(month, -1));
   const rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   const totalExp = rows.reduce((a, [, v]) => a + v, 0);
   const saved = inc - t.exp;
@@ -1015,12 +1060,17 @@ function renderReports() {
         ${rows.length ? rows.map(([id, v]) => {
           const c = CAT[id] || CAT.other;
           const cnt = state.tx.filter(x => x.type === 'expense' && monthOf(x.date) === month && x.cat === id).length;
+          const prevV = prevByCat[id] || 0;
+          const delta = prevV > 0 ? ((v - prevV) / prevV) * 100 : null;
+          const deltaHTML = delta === null
+            ? '<span class="tiny muted">أول شهر</span>'
+            : `<span class="tiny ${Math.abs(delta) < 3 ? 'muted' : (delta > 0 ? 'tone-bad' : 'tone-good')}">${delta > 0 ? '▲' : '▼'} ${pct(Math.abs(delta))} عن الشهر الماضي</span>`;
           return `<div class="cat-row">
             <span class="avatar" style="background:${c.color}1A">${ic(c.icon)}</span>
             <div class="body">
               <div class="l1"><span>${esc(c.name)}</span><span>${num(v)} ج.م</span></div>
               <div class="progress" style="height:6px"><i style="width:${clamp((v / totalExp) * 100, 2, 100)}%;background:${c.color}"></i></div>
-              <div class="l2"><span>${cnt} عملية · متوسط ${money(v / cnt)}</span><span>${pct((v / totalExp) * 100)}</span></div>
+              <div class="l2"><span>${cnt} عملية · ${deltaHTML}</span><span>${pct((v / totalExp) * 100)}</span></div>
             </div>
           </div>`;
         }).join('') : `<div class="empty" style="padding:14px 6px"><div class="art">${ic('chart','xl')}</div><h3>مفيش بيانات للشهر ده</h3><p>اختار شهر تاني أو سجّل عمليات جديدة.</p></div>`}
@@ -1032,6 +1082,7 @@ function renderReports() {
         <button class="setting" data-act="export-csv"><span class="ic">${ic('file')}</span><span class="tx"><span class="t1">تصدير Excel / CSV</span><span class="t2">كل العمليات — يفتح في Excel وGoogle Sheets</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="export-json"><span class="ic">${ic('save')}</span><span class="tx"><span class="t1">نسخة احتياطية كاملة</span><span class="t2">ملف JSON بكل بياناتك وميزانيتك</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="import-json"><span class="ic">${ic('download')}</span><span class="tx"><span class="t1">استرجاع نسخة احتياطية</span><span class="t2">استورد ملف JSON سبق صدّرته</span></span><span class="arrow">←</span></button>
+        <button class="setting" data-act="share-summary"><span class="ic">${ic('chart')}</span><span class="tx"><span class="t1">شارك ملخص الشهر</span><span class="t2">نص مختصر بالدخل والمصروف وأكبر بند</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="share-app"><span class="ic">${ic('share')}</span><span class="tx"><span class="t1">شارك التطبيق</span><span class="t2">ابعت اللينك لأصحابك</span></span><span class="arrow">←</span></button>
       </div>
     </div>
@@ -1087,6 +1138,30 @@ function importJSON() {
   };
   input.click();
 }
+
+function monthSummaryText(key) {
+  const t = totals(key);
+  const inc = monthIncome(key) || t.inc;
+  const byCat = spendByCat(key);
+  const top = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0];
+  const saved = inc - t.exp;
+  const lines = ['ملخص مصاريفي — ' + monthLabel(key), 'الدخل: ' + money(inc), 'المصروف: ' + money(t.exp)];
+  if (inc > 0) lines.push((saved >= 0 ? 'الادخار: ' : 'العجز: ') + money(Math.abs(saved)) + ' (' + pct((saved / inc) * 100) + ' من الدخل)');
+  if (top) lines.push('أكبر بند: ' + (CAT[top[0]] || CAT.other).name + ' (' + money(top[1]) + ')');
+  lines.push('— من تطبيق مصاريفي: ' + location.origin + location.pathname);
+  return lines.join('\n');
+}
+function shareMonthSummary() {
+  const text = monthSummaryText(month);
+  if (navigator.share) {
+    navigator.share({ title: 'ملخص مصاريفي', text }).catch(() => {});
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast('تم نسخ ملخص الشهر'), () => toast('تعذّر النسخ'));
+  } else {
+    toast('الملخص جاهز في صفحة التقارير');
+  }
+}
+
 function shareApp() {
   const url = location.origin + location.pathname;
   if (navigator.share) {
@@ -1245,6 +1320,7 @@ function changeMonth(delta) {
 }
 
 document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]')) { closeSheet(); return; }
   const tab = e.target.closest('.tab');
   if (tab) { go(tab.dataset.view); return; }
   const el = e.target.closest('[data-act]');
@@ -1273,6 +1349,17 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'set-cat': syncSheetFields(); sheetForm.cat = v; renderTxSheet(); break;
+    case 'repeat-last': {
+      const last = lastTx();
+      if (!last) break;
+      sheetForm.type = last.type;
+      sheetForm.cat = last.cat;
+      sheetForm.amount = String(last.amount);
+      sheetForm.note = last.note || '';
+      sheetForm.method = last.method || 'cash';
+      renderTxSheet();
+      break;
+    }
     case 'quick-amt': {
       syncSheetFields();
       sheetForm.amount = String(v);
@@ -1386,6 +1473,7 @@ document.addEventListener('click', (e) => {
     case 'export-json': exportJSON(); break;
     case 'import-json': importJSON(); break;
     case 'share-app': shareApp(); break;
+    case 'share-summary': shareMonthSummary(); break;
     case 'reset-data': openResetSheet(); break;
     case 'confirm-reset': {
       state = defaultState();
