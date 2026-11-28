@@ -1168,6 +1168,8 @@ function renderReports() {
       <div class="card pad">
         <button class="setting" data-act="export-csv"><span class="ic">${ic('file')}</span><span class="tx"><span class="t1">تصدير Excel / CSV</span><span class="t2">كل العمليات — يفتح في Excel وGoogle Sheets</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="export-json"><span class="ic">${ic('save')}</span><span class="tx"><span class="t1">نسخة احتياطية كاملة</span><span class="t2">ملف JSON بكل بياناتك وميزانيتك</span></span><span class="arrow">←</span></button>
+        <button class="setting" data-act="import-csv"><span class="ic">${ic('download')}</span><span class="tx"><span class="t1">استيراد كشف حساب (CSV)</span><span class="t2">من البنك أو المحفظة — بربط الأعمدة ومعاينة قبل الحفظ</span></span><span class="arrow">←</span></button>
+        <button class="setting" data-act="print-report"><span class="ic">${ic('file')}</span><span class="tx"><span class="t1">طباعة التقرير / PDF</span><span class="t2">نسخة نظيفة من تقرير الشهر للطباعة أو الحفظ</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="import-json"><span class="ic">${ic('download')}</span><span class="tx"><span class="t1">استرجاع نسخة احتياطية</span><span class="t2">استورد ملف JSON سبق صدّرته</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="share-summary"><span class="ic">${ic('chart')}</span><span class="tx"><span class="t1">شارك ملخص الشهر</span><span class="t2">نص مختصر بالدخل والمصروف وأكبر بند</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="share-image"><span class="ic">${ic('share')}</span><span class="tx"><span class="t1">شارك صورة الملخص</span><span class="t2">صورة جاهزة للواتساب فيها أرقام الشهر وأكبر البنود</span></span><span class="arrow">←</span></button>
@@ -1477,6 +1479,9 @@ document.addEventListener('click', (e) => {
     case 'fix-recurring': openFixedSheet({ title: el.dataset.note || '', amount: Number(el.dataset.amount) || 0, cat: el.dataset.cat }); break;
     case 'add-day': openTxSheet(null, el.dataset.day); break;
     case 'share-image': shareMonthImage(); break;
+    case 'import-csv': importCSV(); break;
+    case 'csv-import': runCsvImport(); break;
+    case 'print-report': window.print(); break;
     case 'filter-cat': txnFilter.cat = v; render(); break;
     case 'set-limit': openLimitSheet(el.dataset.cat); break;
     case 'save-limit': {
@@ -1599,6 +1604,14 @@ document.addEventListener('click', (e) => {
       break;
     }
     default: break;
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const sel = e.target.closest('[data-act="csv-map"]');
+  if (sel && csvState) {
+    csvState.map[sel.dataset.field] = Number(sel.value);
+    renderCsvSheet();
   }
 });
 
@@ -1968,6 +1981,212 @@ function recurringHTML() {
       </div>`;
     }).join('')}
   </div>`;
+}
+
+/* ============================ استيراد كشف حساب ============================ */
+const AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
+const normDigits = (s) => String(s == null ? '' : s).replace(/[٠-٩]/g, (d) => AR_DIGITS[d] || d);
+
+function parseCSVText(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const firstLine = clean.split('\n')[0] || '';
+  const cands = ['\t', ';', ','];
+  let delim = ',', best = -1;
+  for (const c of cands) {
+    const n = firstLine.split(c).length;
+    if (n > best) { best = n; delim = c; }
+  }
+  const rows = [];
+  let row = [], cell = '', inQ = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQ) {
+      if (ch === '"') { if (clean[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
+      else cell += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  row.push(cell);
+  rows.push(row);
+  return rows.map(r => r.map(c => String(c).trim())).filter(r => r.some(c => c !== ''));
+}
+
+function parseAmountAny(raw) {
+  let s = normDigits(raw).trim();
+  if (!s) return NaN;
+  const neg = /^\(.*\)$/.test(s) || /^-/.test(s) || /^-/.test(s.replace(/[^\d-]/g, ''));
+  s = s.replace(/[^\d.,]/g, '');
+  if (!s) return NaN;
+  const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
+  if (lastDot >= 0 && lastComma >= 0) {
+    if (lastDot > lastComma) s = s.replace(/,/g, '');
+    else s = s.replace(/\./g, '').replace(',', '.');
+  } else if (lastComma >= 0) {
+    const after = s.length - lastComma - 1;
+    s = (after === 1 || after === 2) ? s.replace(',', '.') : s.replace(/,/g, '');
+  }
+  const v = parseFloat(s);
+  if (!isFinite(v)) return NaN;
+  return neg ? -Math.abs(v) : v;
+}
+
+function parseDateAny(raw) {
+  const s = normDigits(raw).trim();
+  if (!s) return '';
+  const p2 = (x) => String(Number(x)).padStart(2, '0');
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) {
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return y + '-' + p2(mo) + '-' + p2(d);
+  }
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+  if (m) {
+    let a = Number(m[1]), b = Number(m[2]), y = m[3];
+    if (y.length === 2) y = '20' + y;
+    let d = a, mo = b;
+    if (mo > 12 && d <= 12) { d = b; mo = a; }
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return y + '-' + p2(mo) + '-' + p2(d);
+  }
+  const t = Date.parse(s);
+  if (!isNaN(t)) return ymd(new Date(t));
+  return '';
+}
+
+const CAT_HINTS = [
+  ['rent', ['إيجار', 'ايجار', 'rent']],
+  ['bills', ['فاتورة', 'كهربا', 'كهرباء', 'غاز', 'مياه', 'نت', 'إنترنت', 'انترنت', 'شحن', 'bill', 'internet', 'vodafone', 'orange', 'we ', 'etisalat']],
+  ['transport', ['بنزين', 'وقود', 'تاكسي', 'أوبر', 'اوبر', 'كريم', 'مترو', 'مواصلات', 'سواق', 'uber', 'careem', 'fuel', 'taxi', 'metro']],
+  ['health', ['صيدلية', 'دوا', 'دكتور', 'مستشفى', 'تحاليل', 'عيادة', 'pharmacy', 'hospital', 'clinic', 'lab']],
+  ['food', ['مطعم', 'أكل', 'اكل', 'قهوة', 'كافيه', 'سوبر', 'ماركت', 'بقالة', 'خضار', 'فرن', 'مخبز', 'لحمة', 'فراخ', 'restaurant', 'cafe', 'market', 'food', 'supermarket']],
+  ['clothes', ['ملابس', 'هدوم', 'جزمة', 'حذاء', 'clothes', 'shoes', 'zara', 'h&m']],
+  ['fun', ['سينما', 'لعبة', 'ترفيه', 'cinema', 'game', 'netflix', 'spotify']],
+  ['education', ['كتب', 'كورس', 'دورة', 'مدرسة', 'جامعة', 'course', 'book', 'udemy']],
+  ['shopping', ['مشتريات', 'أمازون', 'امازون', 'amazon', 'noon', 'shop', 'store']],
+  ['debts', ['قسط', 'أقساط', 'اقساط', 'دين', 'قرض', 'loan', 'installment']]
+];
+function guessCat(text) {
+  const t = String(text || '').toLowerCase();
+  if (!t) return 'other';
+  for (const [id, words] of CAT_HINTS) {
+    if (words.some(w => t.includes(w))) return id;
+  }
+  return 'other';
+}
+
+function guessMapping(header) {
+  const h = header.map(x => normDigits(x).toLowerCase());
+  const find = (words, exclude) => h.findIndex((c, i) => words.some(w => c.includes(w)) && (!exclude || !exclude.some(w => c.includes(w))));
+  return {
+    date: find(['date', 'تاريخ', 'يوم']),
+    amount: find(['amount', 'مبلغ', 'قيمة', 'قيمه', 'debit', 'credit', 'مدين', 'دائن']),
+    type: find(['type', 'نوع', 'dr/cr']),
+    cat: find(['category', 'بند', 'تصنيف']),
+    note: find(['description', 'details', 'بيان', 'وصف', 'تفاصيل', 'ملاحظة', 'ملاحظه', 'note', 'merchant'])
+  };
+}
+
+let csvState = null;
+
+function importCSV() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.csv,text/csv,.txt,text/plain';
+  input.onchange = () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const rows = parseCSVText(String(reader.result));
+        if (rows.length < 2) { toast('الملف فاضي أو مش CSV'); return; }
+        const head = rows[0];
+        const looksHeader = head.filter(c => !c).length < head.length && !head.some(c => parseDateAny(c) && !isNaN(parseAmountAny(c)));
+        const header = looksHeader ? head : head.map((_, i) => 'عمود ' + (i + 1));
+        const body = looksHeader ? rows.slice(1) : rows;
+        csvState = { header, body, map: guessMapping(header) };
+        if (csvState.map.date < 0) csvState.map.date = 0;
+        if (csvState.map.amount < 0) csvState.map.amount = Math.min(1, header.length - 1);
+        renderCsvSheet();
+      } catch (e) { toast('مش قادر أقرأ الملف'); }
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+  input.click();
+}
+
+function csvParsedRows() {
+  if (!csvState) return [];
+  const { body, map } = csvState;
+  const out = [];
+  for (const r of body) {
+    const date = parseDateAny(r[map.date]);
+    let amount = parseAmountAny(r[map.amount]);
+    const typeCell = map.type >= 0 ? normDigits(r[map.type] || '').toLowerCase() : '';
+    const note = map.note >= 0 ? String(r[map.note] || '').slice(0, 60) : '';
+    let type = 'expense';
+    if (/دخل|إيداع|ايداع|credit|income|deposit/.test(typeCell)) type = 'income';
+    if (!isFinite(amount) || amount === 0) { out.push({ bad: true, raw: r }); continue; }
+    if (amount < 0) { amount = Math.abs(amount); if (type !== 'income') type = 'expense'; }
+    if (!date) { out.push({ bad: true, raw: r }); continue; }
+    if (date > todayStr()) { out.push({ bad: true, raw: r }); continue; }
+    let cat = map.cat >= 0 ? (EXPENSE_CATS.find(c => c.name === String(r[map.cat] || '').trim()) || {}).id : null;
+    if (!cat) cat = type === 'income' ? 'otherin' : guessCat(note || (r.join(' ')));
+    out.push({ bad: false, date, amount: round2(amount), type, cat, note });
+  }
+  return out;
+}
+
+function renderCsvSheet() {
+  if (!csvState) return;
+  const parsed = csvParsedRows();
+  const good = parsed.filter(x => !x.bad);
+  const bad = parsed.length - good.length;
+  const dupes = good.filter(x => state.tx.some(t => t.date === x.date && Math.abs(Number(t.amount) - x.amount) < 0.01 && t.type === x.type));
+  const fresh = good.length - dupes.length;
+  const totalExp = good.filter(x => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
+  const totalInc = good.filter(x => x.type === 'income').reduce((a, x) => a + x.amount, 0);
+  const colOpts = (sel) => `<option value="-1">— بدون —</option>` +
+    csvState.header.map((h, i) => `<option value="${i}" ${sel === i ? 'selected' : ''}>${esc(h || 'عمود ' + (i + 1))}</option>`).join('');
+  const preview = good.slice(0, 5);
+  openSheet(`${sheetHeader('استيراد كشف حساب', csvState.body.length + ' صف في الملف · ' + csvState.header.length + ' عمود')}
+    <div class="csv-map">
+      <div class="field"><label>عمود التاريخ</label><select class="input" data-act="csv-map" data-field="date">${colOpts(csvState.map.date)}</select></div>
+      <div class="field"><label>عمود المبلغ</label><select class="input" data-act="csv-map" data-field="amount">${colOpts(csvState.map.amount)}</select></div>
+      <div class="field"><label>عمود النوع (اختياري)</label><select class="input" data-act="csv-map" data-field="type">${colOpts(csvState.map.type)}</select></div>
+      <div class="field"><label>عمود البيان / الملاحظة</label><select class="input" data-act="csv-map" data-field="note">${colOpts(csvState.map.note)}</select></div>
+      <div class="field"><label>عمود البند (اختياري)</label><select class="input" data-act="csv-map" data-field="cat">${colOpts(csvState.map.cat)}</select></div>
+    </div>
+    <div class="card pad" style="margin:6px 0 12px">
+      <div class="row" style="justify-content:space-between"><span class="small" style="font-weight:700">جاهز للاستيراد</span><span class="small tnum">${num(fresh)} عملية</span></div>
+      <div class="tiny muted" style="margin-top:6px">مصروف ${money(totalExp)}${totalInc ? ' · دخل ' + money(totalInc) : ''}${bad ? ' · ' + bad + ' صف هيتخطى (تاريخ أو مبلغ غير صالح)' : ''}${dupes.length ? ' · ' + dupes.length + ' مكرر موجود بالفعل' : ''}</div>
+    </div>
+    ${preview.length ? `<div class="csv-preview">${preview.map(x => `<div class="csv-row">
+        <span class="avatar" style="background:${(CAT[x.cat] || CAT.other).color}1A">${ic((CAT[x.cat] || CAT.other).icon)}</span>
+        <div class="grow"><b>${esc(x.note || (CAT[x.cat] || CAT.other).name)}</b><div class="tiny muted">${dayLabel(x.date)} · ${(CAT[x.cat] || CAT.other).name}</div></div>
+        <span class="tnum ${x.type === 'income' ? 'tone-good' : ''}" style="font-weight:800;font-size:12.5px">${x.type === 'income' ? '+' : '−'}${num(x.amount)}</span>
+      </div>`).join('')}</div>` : ''}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="close-sheet">إلغاء</button>
+      <button class="btn" data-act="csv-import" ${fresh ? '' : 'disabled'}>استورد ${fresh} عملية</button>
+    </div>`);
+}
+
+function runCsvImport() {
+  const parsed = csvParsedRows().filter(x => !x.bad);
+  if (!parsed.length) { toast('مفيش صفوف صالحة'); return; }
+  let added = 0, skipped = 0;
+  for (const x of parsed) {
+    const dup = state.tx.some(t => t.date === x.date && Math.abs(Number(t.amount) - x.amount) < 0.01 && t.type === x.type);
+    if (dup) { skipped++; continue; }
+    state.tx.push({ id: uid(), type: x.type, amount: x.amount, cat: x.cat, date: x.date, note: x.note, method: 'cash', src: 'csv', createdAt: Date.now() + added });
+    added++;
+  }
+  save();
+  closeSheet();
+  render();
+  toast('تم استيراد ' + added + ' عملية' + (skipped ? ' وتخطي ' + skipped + ' مكرر' : ''));
 }
 
 /* ============================ التشغيل ============================ */
