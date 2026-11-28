@@ -369,3 +369,15 @@ textarea.input{min-height:70px;resize:vertical}
 .donut .center span{font-size:9.5px}
 .insights{flex-direction:column;overflow:visible;gap:8px;padding:0}
 .insight{flex:1 1 auto;width:100%}
+
+/* ---------- بطاقة اليوم + كرر آخر عملية ---------- */
+.daily-card{background:linear-gradient(160deg,var(--card) 40%,var(--brand-soft))}
+.daily-val{font-size:28px;font-weight:800;letter-spacing:-.6px;margin-top:2px;font-variant-numeric:tabular-nums}
+.daily-val small{font-size:13px;font-weight:600;color:var(--muted)}
+.daily-ico{width:40px;height:40px;border-radius:13px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:none}
+.daily-ico .ci{width:21px;height:21px}
+.repeat-chip{display:flex;align-items:center;gap:9px;width:100%;background:var(--brand-soft);border-radius:13px;padding:10px 12px;margin-bottom:12px;text-align:right}
+.rc-ic{color:var(--brand);display:flex}
+.rc-ic .ci{width:17px;height:17px}
+.rc-txt{flex:1;min-width:0;font-size:12.5px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-amt{font-size:12.5px;font-weight:800;color:var(--brand);white-space:nowrap}
