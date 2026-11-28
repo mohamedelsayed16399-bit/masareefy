@@ -8,7 +8,7 @@ function openCatDrill(catId) {
   const total = list.reduce((a, t) => a + Number(t.amount || 0), 0);
   const avg = list.length ? total / list.length : 0;
   const dayAvg = total / Math.max(daysElapsed(month), 1);
-  const limit = Number(state.budgets[catId] || 0);
+  const limit = limitFor(catId, month);
   const allExp = totals(month).exp;
   const usedPct = allExp > 0 ? (total / allExp) * 100 : 0;
   const big = list.slice().sort((a, b) => b.amount - a.amount)[0];
@@ -1216,7 +1216,7 @@ function openWalletsSheet() {
         <b class="small">${m.name}</b>
         <b class="tnum" style="color:${bal < 0 ? 'var(--danger)' : 'var(--brand)'};font-size:16px">${money(bal)}</b>
       </div>
-      <div class="tiny muted" style="margin-top:5px">ابتدائي ${money(start)} · الشهر ده: +${num(flow.inc)} / −${num(flow.exp)}</div>
+      <div class="tiny muted" style="margin-top:5px">ابتدائي ${money(start)} · دخل الشهر ${num(flow.inc)} · مصروفه ${num(flow.exp)}</div>
       <div class="row" style="gap:6px;margin-top:9px;align-items:center">
         <input class="input" data-wallet-start="${m.id}" inputmode="decimal" placeholder="الرصيد الابتدائي" value="${start || ''}" style="flex:1;padding:8px 10px;font-size:13px">
         <button class="btn ghost" data-act="save-wallet" data-id="${m.id}" style="padding:8px 12px;font-size:12px">حفظ</button>
@@ -1328,4 +1328,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-                         }
+      }
