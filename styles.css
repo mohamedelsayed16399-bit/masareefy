@@ -381,3 +381,15 @@ textarea.input{min-height:70px;resize:vertical}
 .rc-ic .ci{width:17px;height:17px}
 .rc-txt{flex:1;min-width:0;font-size:12.5px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rc-amt{font-size:12.5px;font-weight:800;color:var(--brand);white-space:nowrap}
+
+/* ---------- round 3 ---------- */
+.toast.act{pointer-events:auto;display:flex;align-items:center;gap:10px;text-align:right}
+.toast-act{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;padding:6px 14px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.cat-row-btn{width:100%;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;text-align:right;cursor:pointer;font-family:inherit}
+.cat-row-btn:last-child{border-bottom:0;padding-bottom:2px}
+.cat-row-btn:active{opacity:.65}
+.proj .proj-v{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
+.proj .proj-v span{font-size:14px;font-weight:700;color:var(--muted)}
+.proj-badge{font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:10px;white-space:nowrap;margin-bottom:4px}
+.proj-badge.good{background:var(--brand-soft);color:var(--brand)}
+.proj-badge.bad{background:var(--danger-soft);color:var(--danger)}
