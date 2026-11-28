@@ -1477,6 +1477,139 @@ document.addEventListener('click', (e) => {
   }
 });
 
+/* ============================ حقن الجولة 13: اختصارات المصاريف ============================ */
+let tplForm = { label: '', amount: '', cat: 'food' };
+
+function tplList() { if (!Array.isArray(state.templates)) state.templates = []; return state.templates; }
+
+function tplChipHTML(t) {
+  const c = CAT[t.cat] || CAT.other;
+  return `<button class="chip" data-act="use-tpl" data-id="${t.id}" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none">
+    <span style="display:inline-flex;width:14px;height:14px;flex:none">${ic(c.icon)}</span>
+    <span>${esc(t.label)}</span>
+    <b class="tnum" style="font-size:11.5px;opacity:.75">${num(t.amount)}</b>
+  </button>`;
+}
+
+function tplRowHTML() {
+  const list = tplList();
+  return `<div class="section">
+    <div class="section-head"><h2>اختصاراتي</h2><button class="link" data-act="tpl-manage">إدارة ←</button></div>
+    <div class="row" style="gap:7px;flex-wrap:wrap">
+      ${list.length ? list.slice(0, 6).map(tplChipHTML).join('') : `<span class="tiny muted" style="padding:7px 2px">حوّل عملياتك المتكررة لاختصارات، وبعدها تسجيلها بضغطة واحدة.</span>
+        <button class="link small" data-act="tpl-add" style="font-weight:700;color:var(--brand)">${ic('plus')} أضف أول اختصار</button>`}
+    </div>
+  </div>`;
+}
+
+function useTpl(id) {
+  const t = tplList().find(x => x.id === id);
+  if (!t) return;
+  const tx = { id: uid(), type: t.type || 'expense', amount: Number(t.amount) || 0, cat: t.cat, date: todayStr(), note: t.label, method: t.method || 'cash', createdAt: Date.now() };
+  state.tx.push(tx);
+  save(); render();
+  const c = CAT[t.cat] || CAT.other;
+  toastAction('تم تسجيل ' + money(tx.amount) + ' في ' + c.name, 'تراجع', () => {
+    state.tx = state.tx.filter(x => x.id !== tx.id);
+    save(); render(); toast('تم التراجع');
+  });
+}
+
+function openTplSheet() {
+  const list = tplList();
+  const seen = new Set();
+  const picks = [];
+  state.tx.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).forEach(t => {
+    if (t.type !== 'expense' || !t.note) return;
+    const key = t.note + '|' + t.amount;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (list.some(x => x.label === t.note && Number(x.amount) === Number(t.amount))) return;
+    picks.push(t);
+  });
+  openSheet(`${sheetHeader('اختصاراتي', 'اضغط على الاختصار في الرئيسية عشان تسجّل العملية فورًا')}
+    <div class="field"><label for="tplLabel">اسم الاختصار</label><input id="tplLabel" class="input" maxlength="24" placeholder="مثال: قهوة الصبح" autocomplete="off" value="${esc(tplForm.label)}"></div>
+    <div class="field"><label for="tplAmount">المبلغ</label><input id="tplAmount" class="input" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(tplForm.amount)}"></div>
+    <div class="field"><label>البند</label><div class="cat-grid">
+      ${EXPENSE_CATS.map(c => `<button class="cat-btn" data-act="tpl-cat" data-v="${c.id}" aria-pressed="${tplForm.cat === c.id}"><span class="em">${ic(c.icon)}</span><span class="nm">${esc(c.name)}</span></button>`).join('')}
+    </div></div>
+    <button class="btn" data-act="save-tpl" style="width:100%;margin-bottom:14px">أضف الاختصار</button>
+    ${picks.length ? `<div class="tiny muted" style="font-weight:700;margin:0 2px 8px">من آخر عملياتك</div>
+      <div class="row" style="gap:7px;flex-wrap:wrap;margin-bottom:14px">${picks.slice(0, 4).map(t => `<button class="chip" data-act="tpl-pick" data-id="${t.id}">${esc(t.note)} · ${num(t.amount)}</button>`).join('')}</div>` : ''}
+    ${list.length ? `<div class="tiny muted" style="font-weight:700;margin:0 2px 8px">الاختصارات (${list.length})</div>
+      <div class="csv-preview">${list.map(t => {
+        const c = CAT[t.cat] || CAT.other;
+        return `<div class="csv-row">
+          <span class="avatar" style="background:${c.color}1A">${ic(c.icon)}</span>
+          <div class="grow"><b>${esc(t.label)}</b><div class="tiny muted">${esc(c.name)}</div></div>
+          <span class="tnum" style="font-weight:800;font-size:13px">${money(t.amount)}</span>
+          <button class="link" data-act="del-tpl" data-id="${t.id}" style="color:var(--danger);font-size:12px">حذف</button>
+        </div>`;
+      }).join('')}</div>` : ''}
+    <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">تمام</button></div>`);
+}
+
+function syncTplFields() {
+  const l = document.getElementById('tplLabel');
+  const a = document.getElementById('tplAmount');
+  if (l) tplForm.label = l.value;
+  if (a) tplForm.amount = a.value;
+}
+
+function saveTplFromSheet() {
+  const label = String((document.getElementById('tplLabel') || {}).value || '').trim();
+  const raw = String((document.getElementById('tplAmount') || {}).value || '').replace(',', '.');
+  const amount = round2(parseFloat(raw));
+  if (!label) { toast('اكتب اسم للاختصار'); return; }
+  if (!(amount > 0)) { toast('اكتب مبلغ صحيح'); return; }
+  if (tplList().length >= 12) { toast('الحد الأقصى 12 اختصار'); return; }
+  tplList().push({ id: uid(), label: label.slice(0, 24), amount, cat: tplForm.cat || 'food', type: 'expense', method: 'cash', createdAt: Date.now() });
+  tplForm = { label: '', amount: '', cat: 'food' };
+  save(); closeSheet(); render(); toast('تم حفظ الاختصار');
+}
+
+function delTpl(id) {
+  const t = tplList().find(x => x.id === id);
+  if (!t) return;
+  state.templates = tplList().filter(x => x.id !== id);
+  save(); render(); openTplSheet();
+  toastAction('تم حذف الاختصار', 'تراجع', () => { tplList().push(t); save(); render(); openTplSheet(); });
+}
+
+const _renderCore13 = render;
+render = function () {
+  _renderCore13();
+  try {
+    if (view !== 'home') return;
+    const root = document.getElementById('view');
+    if (!root) return;
+    const cyc = root.querySelector('[data-act="cycle"]');
+    const anchor = (cyc && cyc.closest('.section')) || root.querySelector('.section');
+    if (anchor) anchor.insertAdjacentHTML('afterend', tplRowHTML());
+  } catch (e) { console.error('extras13', e); }
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  switch (el.dataset.act) {
+    case 'use-tpl': useTpl(el.dataset.id); break;
+    case 'tpl-manage': case 'tpl-add': openTplSheet(); break;
+    case 'tpl-cat': syncTplFields(); tplForm.cat = el.dataset.v; openTplSheet(); break;
+    case 'save-tpl': saveTplFromSheet(); break;
+    case 'del-tpl': delTpl(el.dataset.id); break;
+    case 'tpl-pick': {
+      const t = state.tx.find(x => x.id === el.dataset.id);
+      if (!t) break;
+      if (tplList().length >= 12) { toast('الحد الأقصى 12 اختصار'); break; }
+      tplList().push({ id: uid(), label: String(t.note).slice(0, 24), amount: Number(t.amount) || 0, cat: t.cat, type: 'expense', method: t.method || 'cash', createdAt: Date.now() });
+      save(); render(); openTplSheet(); toast('تم الحفظ كاختصار');
+      break;
+    }
+    default: return;
+  }
+});
+
 /* ============================ إقلاع مع القفل ============================ */
 const _initCore9 = init;
 if (pinStoredRaw()) {
@@ -1488,4 +1621,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-}
+          }
