@@ -1317,6 +1317,166 @@ document.addEventListener('click', (e) => {
   }
 });
 
+/* ============================ حقن الجولة 12: دورة الراتب ============================ */
+function payday() {
+  const d = Math.round(Number(state.settings.payday) || 0);
+  return d >= 1 && d <= 28 ? d : 0;
+}
+function cycleRange(ref) {
+  const day = payday();
+  if (!day) return null;
+  const today = ref ? new Date(ref) : new Date();
+  let sy = today.getFullYear(), sm = today.getMonth();
+  if (today.getDate() < day) { sm -= 1; if (sm < 0) { sm = 11; sy -= 1; } }
+  const start = new Date(sy, sm, day);
+  const end = new Date(sy, sm + 1, day);
+  const days = Math.round((end - start) / 86400000);
+  const elapsed = clamp(Math.floor((today - start) / 86400000) + 1, 1, days);
+  return { start, end, days, elapsed, left: Math.max(days - elapsed, 0), startKey: ymd(start), endKey: ymd(end) };
+}
+function cycleStats(r) {
+  const st = { inc: 0, exp: 0, byCat: {}, count: 0 };
+  if (!r) return st;
+  state.tx.forEach(t => {
+    if (t.date < r.startKey || t.date >= r.endKey) return;
+    st.count++;
+    if (t.type === 'income') st.inc += Number(t.amount) || 0;
+    else {
+      st.exp += Number(t.amount) || 0;
+      st.byCat[t.cat] = (st.byCat[t.cat] || 0) + (Number(t.amount) || 0);
+    }
+  });
+  st.inc = round2(st.inc); st.exp = round2(st.exp); st.left = round2(st.inc - st.exp);
+  return st;
+}
+function cycDate(dt) { return dt.getDate() + ' ' + MONTHS_AR[dt.getMonth()]; }
+
+function cycleCardHTML() {
+  if (!payday()) {
+    return `<button class="card pad" data-act="cycle" style="display:block;width:100%;text-align:right;cursor:pointer">
+      <div class="row" style="gap:12px;align-items:center">
+        <span style="color:var(--brand)">${ic('calendar','xl')}</span>
+        <div class="grow"><b class="small">دورة الراتب</b><div class="tiny muted" style="margin-top:3px">حدّد يوم ما بيوصلك راتبك، والتطبيق يحسب مصاريفك من راتب لراتب.</div></div>
+        <span class="tiny" style="color:var(--brand);font-weight:700">تحديد</span>
+      </div>
+    </button>`;
+  }
+  const r = cycleRange();
+  const s = cycleStats(r);
+  const hasInc = s.inc > 0;
+  const p = hasInc ? clamp((s.exp / s.inc) * 100, 0, 100) : 0;
+  const cls = p >= 100 ? 'over' : (p >= 85 ? 'warn' : '');
+  return `<button class="card pad" data-act="cycle" style="display:block;width:100%;text-align:right;cursor:pointer">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span class="tiny muted" style="font-weight:700">دورة الراتب</span>
+      <span class="tiny muted">${cycDate(r.start)} ← ${cycDate(r.end)}</span>
+    </div>
+    <div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:6px">
+      <div>
+        <div class="tiny muted">${hasInc ? (s.left >= 0 ? 'فاضل من الدورة' : 'زيادة عن دخل الدورة') : 'مصروف الدورة'}</div>
+        <div class="tnum" style="font-size:22px;font-weight:800;color:${hasInc && s.left < 0 ? 'var(--danger)' : 'var(--ink)'}">${money(hasInc ? Math.abs(s.left) : s.exp)}</div>
+      </div>
+      <div class="tiny muted" style="text-align:left;line-height:1.5">صرفت ${money(s.exp)}${hasInc ? '<br>من دخل ' + money(s.inc) : ''}</div>
+    </div>
+    ${hasInc ? `<div class="progress" style="margin-top:9px"><i class="${cls}" style="width:${p}%"></i></div>` : ''}
+    <div class="row" style="justify-content:space-between;margin-top:7px">
+      <span class="tiny muted">${r.left > 0 ? 'فاضل ' + r.left + ' يوم في الدورة' : 'آخر يوم في الدورة'}</span>
+      <span class="tiny muted">${hasInc && r.left > 0 && s.left > 0 ? 'يعني ' + money(Math.round(s.left / r.left)) + ' في اليوم' : ''}</span>
+    </div>
+  </button>`;
+}
+
+function openCycleSheet(edit) {
+  const day = payday();
+  if (!day || edit) {
+    openSheet(`${sheetHeader('دورة الراتب', 'يوم ما بيوصلك راتبك كل شهر')}
+      <div class="amount-field"><input id="paydayInput" data-autofocus type="text" inputmode="numeric" value="${day || ''}" placeholder="25" aria-label="يوم الراتب"><span class="cur">يوم</span></div>
+      <div class="quick-amts">${[1, 15, 25, 28].map(v => `<button data-act="payday-chip" data-v="${v}">${v}</button>`).join('')}</div>
+      <div class="tiny muted" style="text-align:center;margin:8px 0 12px">من 1 لـ 28، عشان يظبط في كل الشهور.</div>
+      <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">إلغاء</button><button class="btn" data-act="save-payday">حفظ</button></div>`);
+    return;
+  }
+  const r = cycleRange();
+  const s = cycleStats(r);
+  const cats = Object.keys(s.byCat).map(id => ({ id, v: s.byCat[id] })).sort((a, b) => b.v - a.v).slice(0, 5);
+  const top = cats.length ? cats[0].v : 0;
+  openSheet(`${sheetHeader('دورة الراتب', 'من ' + cycDate(r.start) + ' لـ ' + cycDate(r.end) + ' · فاضل ' + r.left + ' يوم')}
+    <div class="stat-grid" style="margin-bottom:12px">
+      <div class="stat"><div class="k">دخل الدورة</div><div class="v">${num(s.inc)}</div><div class="d">${s.count} عملية في الدورة</div></div>
+      <div class="stat"><div class="k">مصروف الدورة</div><div class="v">${num(s.exp)}</div><div class="d">${s.inc > 0 ? pct(clamp((s.exp / s.inc) * 100, 0, 999)) + ' من الدخل' : 'مفيش دخل مسجّل'}</div></div>
+    </div>
+    ${s.inc > 0 ? `<div class="card pad" style="margin-bottom:12px">
+      <div class="row" style="justify-content:space-between"><span class="small" style="font-weight:700">${s.left >= 0 ? 'الفاضل في الدورة' : 'زيادة عن دخل الدورة'}</span><b class="tnum ${s.left < 0 ? 'tone-bad' : ''}">${money(Math.abs(s.left))}</b></div>
+      ${r.left > 0 && s.left > 0 ? `<div class="tiny muted" style="margin-top:5px">يعني ${money(Math.round(s.left / r.left))} في اليوم لباقي ${r.left} يوم.</div>` : ''}
+    </div>` : ''}
+    ${cats.length ? `<div class="tiny muted" style="font-weight:700;margin:0 2px 8px">أعلى البنود في الدورة</div>
+      <div class="card pad" style="margin-bottom:12px">${cats.map(c => {
+        const cc = CAT[c.id] || CAT.other;
+        return `<div style="margin-bottom:10px">
+          <div class="row" style="justify-content:space-between;margin-bottom:5px"><div class="row" style="gap:6px"><span>${ic(cc.icon)}</span><span class="small">${esc(cc.name)}</span></div><span class="tiny muted tnum">${money(c.v)}</span></div>
+          <div class="progress" style="height:6px"><i style="width:${clamp((c.v / (top || 1)) * 100, 2, 100)}%;background:${cc.color}"></i></div>
+        </div>`;
+      }).join('')}</div>` : ''}
+    <button class="btn ghost" data-act="edit-payday" style="width:100%">${ic('edit')} تغيير يوم الراتب (${day})</button>
+    <div class="sheet-actions"><button class="btn" data-act="close-sheet">تمام</button></div>`);
+}
+function savePaydayFromSheet() {
+  const el = document.getElementById('paydayInput');
+  const v = Math.round(Number(String(el ? el.value : '').replace(/[^\d]/g, '')));
+  if (!(v >= 1 && v <= 28)) { toast('اكتب يوم من 1 لـ 28'); return; }
+  state.settings.payday = v;
+  save(); closeSheet(); render();
+  toast('دورة الراتب بتبدأ يوم ' + v);
+}
+
+const _renderCore12 = render;
+render = function () {
+  _renderCore12();
+  try {
+    const root = document.getElementById('view');
+    if (!root) return;
+    if (view === 'home') {
+      const daily = root.querySelector('.daily-card');
+      const anchor = (daily && daily.closest('.section')) || root.querySelector('.section');
+      if (anchor) anchor.insertAdjacentHTML('afterend', '<div class="section">' + cycleCardHTML() + '</div>');
+    } else if (view === 'settings') {
+      const card = root.querySelector('.card.pad');
+      if (card && !card.querySelector('[data-act="cycle"]')) {
+        card.insertAdjacentHTML('beforeend', `<button class="setting" data-act="cycle"><span class="ic">${ic('calendar')}</span><span class="tx"><span class="t1">دورة الراتب</span><span class="t2">${payday() ? 'الدورة بتبدأ يوم ' + payday() + ' — اضغط للتغيير' : 'حدّد يوم الراتب عشان تشوف مصاريفك من راتب لراتب'}</span></span><span class="arrow">←</span></button>`);
+      }
+    }
+  } catch (e) { console.error('extras12', e); }
+};
+
+const _insightsCore12 = insightsFor;
+insightsFor = function (key) {
+  const out = _insightsCore12(key);
+  try {
+    if (key === monthKey() && payday()) {
+      const r = cycleRange();
+      const s = cycleStats(r);
+      if (s.inc > 0 && s.left < 0) {
+        out.push({ tone: 'bad', icon: 'alert', title: 'دورة الراتب خلصت فلوسها', text: `صرفت <b>${money(s.exp)}</b> من دخل الدورة <b>${money(s.inc)}</b>، وفاضل <b>${r.left}</b> يوم على الراتب الجاي.` });
+      } else if (s.inc > 0 && r.left > 0 && r.left <= 5) {
+        out.push({ tone: 'warn', icon: 'calendar', title: 'باقي ' + r.left + ' يوم في دورة الراتب', text: `فاضل <b>${money(s.left)}</b>، يعني <b>${money(Math.round(s.left / r.left))}</b> في اليوم.` });
+      }
+    }
+  } catch (e) {}
+  return out;
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  switch (el.dataset.act) {
+    case 'cycle': openCycleSheet(); break;
+    case 'edit-payday': openCycleSheet(true); break;
+    case 'payday-chip': { const inp = document.getElementById('paydayInput'); if (inp) { inp.value = el.dataset.v; inp.focus(); } break; }
+    case 'save-payday': savePaydayFromSheet(); break;
+    default: return;
+  }
+});
+
 /* ============================ إقلاع مع القفل ============================ */
 const _initCore9 = init;
 if (pinStoredRaw()) {
@@ -1328,4 +1488,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-      }
+}
