@@ -1157,6 +1157,166 @@ document.addEventListener('visibilitychange', () => {
   document.head.appendChild(st);
 })();
 
+
+/* ============================ المحافظ والأرصدة ============================ */
+let transferForm = { from: 'cash', to: 'card', amount: '', note: '' };
+
+function walletsCfg() { if (!state.wallets || typeof state.wallets !== 'object') state.wallets = {}; return state.wallets; }
+function transfersList() { if (!Array.isArray(state.transfers)) state.transfers = []; return state.transfers; }
+
+function methodBalance(mid) {
+  const start = Number((walletsCfg()[mid] || {}).start) || 0;
+  let bal = start;
+  state.tx.forEach(t => {
+    if (t.method !== mid) return;
+    bal += t.type === 'income' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0);
+  });
+  transfersList().forEach(tr => {
+    if (tr.to === mid) bal += Number(tr.amount) || 0;
+    if (tr.from === mid) bal -= Number(tr.amount) || 0;
+  });
+  return round2(bal);
+}
+
+function methodMonthFlow(mid, key) {
+  let inc = 0, exp = 0;
+  state.tx.forEach(t => {
+    if (t.method !== mid || monthOf(t.date) !== key) return;
+    if (t.type === 'income') inc += Number(t.amount) || 0;
+    else exp += Number(t.amount) || 0;
+  });
+  return { inc: round2(inc), exp: round2(exp) };
+}
+
+function walletsCardHTML() {
+  const hasStart = METHODS.some(m => Number((walletsCfg()[m.id] || {}).start) > 0);
+  const rows = METHODS.map(m => {
+    const bal = methodBalance(m.id);
+    return `<span style="flex:1;min-width:0;background:var(--bg-2);border-radius:11px;padding:8px 9px;text-align:center">
+      <span class="tiny muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.name}</span>
+      <b class="tnum" style="font-size:14px;color:${bal < 0 ? 'var(--danger)' : 'var(--ink)'}">${money(bal)}</b>
+    </span>`;
+  }).join('');
+  return `<button class="card pad" data-act="wallets" style="display:block;width:100%;text-align:right;cursor:pointer">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span class="tiny muted" style="font-weight:700">محافظك</span>
+      <span class="tiny muted">${hasStart ? 'اضغط للإدارة والتحويل' : 'حدّد أرصدتك الابتدائية'}</span>
+    </div>
+    <div class="row" style="gap:7px;margin-top:9px">${rows}</div>
+  </button>`;
+}
+
+function openWalletsSheet() {
+  const cards = METHODS.map(m => {
+    const bal = methodBalance(m.id);
+    const flow = methodMonthFlow(m.id, monthKey());
+    const start = Number((walletsCfg()[m.id] || {}).start) || 0;
+    return `<div class="card pad" style="margin-bottom:10px">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <b class="small">${m.name}</b>
+        <b class="tnum" style="color:${bal < 0 ? 'var(--danger)' : 'var(--brand)'};font-size:16px">${money(bal)}</b>
+      </div>
+      <div class="tiny muted" style="margin-top:5px">ابتدائي ${money(start)} · الشهر ده: +${num(flow.inc)} / −${num(flow.exp)}</div>
+      <div class="row" style="gap:6px;margin-top:9px;align-items:center">
+        <input class="input" data-wallet-start="${m.id}" inputmode="decimal" placeholder="الرصيد الابتدائي" value="${start || ''}" style="flex:1;padding:8px 10px;font-size:13px">
+        <button class="btn ghost" data-act="save-wallet" data-id="${m.id}" style="padding:8px 12px;font-size:12px">حفظ</button>
+      </div>
+    </div>`;
+  }).join('');
+  const recent = transfersList().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
+  openSheet(`${sheetHeader('محافظك', 'الأرصدة بتتحسب لحظيًا من عملياتك وتحويلاتك')}
+    ${cards}
+    <div class="tiny muted" style="font-weight:700;margin:10px 2px 8px">تحويل بين المحافظ</div>
+    <div class="row" style="gap:8px">
+      <div class="field" style="flex:1"><label>من</label><select id="trFrom" class="input">${METHODS.map(m => `<option value="${m.id}" ${transferForm.from === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>
+      <div class="field" style="flex:1"><label>إلى</label><select id="trTo" class="input">${METHODS.map(m => `<option value="${m.id}" ${transferForm.to === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</select></div>
+    </div>
+    <div class="field"><label>المبلغ</label><input id="trAmount" class="input" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(transferForm.amount)}"></div>
+    <button class="btn" data-act="save-transfer" style="width:100%">سجّل التحويل</button>
+    ${recent.length ? `<div class="tiny muted" style="font-weight:700;margin:14px 2px 8px">آخر التحويلات</div>
+      <div class="csv-preview">${recent.map(tr => `<div class="csv-row">
+        <span class="avatar" style="background:var(--bg-2)">${ic('wallet')}</span>
+        <div class="grow"><b>${METHOD[tr.from] ? METHOD[tr.from].name : tr.from} ← ${METHOD[tr.to] ? METHOD[tr.to].name : tr.to}</b><div class="tiny muted">${dayLabel(tr.date)}${tr.note ? ' · ' + esc(tr.note) : ''}</div></div>
+        <span class="tnum" style="font-weight:800;font-size:13px">${money(tr.amount)}</span>
+        <button class="link" data-act="del-transfer" data-id="${tr.id}" style="color:var(--danger);font-size:12px">حذف</button>
+      </div>`).join('')}</div>` : ''}
+    <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">تمام</button></div>`);
+}
+
+function saveWalletStart(mid) {
+  const inp = document.querySelector(`[data-wallet-start="${mid}"]`);
+  if (!inp) return;
+  let val = round2(evalAmount(inp.value));
+  if (!isFinite(val)) val = round2(parseFloat(String(normDigits(inp.value)).replace(',', '.')));
+  if (inp.value.trim() === '') val = 0;
+  if (!isFinite(val) || val < 0 || val > 100000000) { toast('اكتب رصيد صحيح'); return; }
+  if (!walletsCfg()[mid]) state.wallets[mid] = {};
+  state.wallets[mid].start = val;
+  vibrate(); save(); render(); openWalletsSheet();
+  toast('اتحفظ الرصيد الابتدائي');
+}
+
+function saveTransferFromSheet() {
+  const from = (document.getElementById('trFrom') || {}).value;
+  const to = (document.getElementById('trTo') || {}).value;
+  let amount = round2(evalAmount((document.getElementById('trAmount') || {}).value || ''));
+  if (!isFinite(amount)) amount = round2(parseFloat(String(normDigits((document.getElementById('trAmount') || {}).value || '')).replace(',', '.')));
+  if (!from || !to || from === to) { toast('اختار محفظتين مختلفتين'); return; }
+  if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح'); return; }
+  if (amount > 100000000) { toast('المبلغ كبير جدًا'); return; }
+  transfersList().push({ id: uid(), from, to, amount, date: todayStr(), note: '', createdAt: Date.now() });
+  transferForm = { from, to, amount: '', note: '' };
+  vibrate(); save(); render(); openWalletsSheet();
+  toast('تم التحويل من ' + METHOD[from].name + ' لـ ' + METHOD[to].name);
+}
+
+function deleteTransfer(id) {
+  state.transfers = transfersList().filter(t => t.id !== id);
+  save(); render(); openWalletsSheet();
+  toast('اتحذف التحويل');
+}
+
+/* ============================ حقن الجولة 10 ============================ */
+const _renderCore10 = render;
+render = function () {
+  _renderCore10();
+  try {
+    if (view !== 'home') return;
+    const root = document.getElementById('view');
+    if (!root) return;
+    const wc = walletsCardHTML();
+    const plansBtn = root.querySelector('[data-act="plans"]');
+    const debtsBtn = root.querySelector('[data-act="debts"]');
+    const wk = root.querySelector('.wk');
+    const anchor = (plansBtn && plansBtn.closest('.section')) || (debtsBtn && debtsBtn.closest('.section')) || (wk && wk.closest('.section')) || root.querySelector('.section');
+    if (anchor) anchor.insertAdjacentHTML('afterend', '<div class="section">' + wc + '</div>');
+  } catch (e) { console.error('extras10', e); }
+};
+
+const _insightsCore10 = insightsFor;
+insightsFor = function (key) {
+  const out = _insightsCore10(key);
+  try {
+    if (key === monthKey()) {
+      const neg = METHODS.filter(m => methodBalance(m.id) < 0);
+      if (neg.length) out.push({ tone: 'bad', icon: 'wallet', title: 'رصيد بالسالب في ' + neg[0].name, text: `رصيد <b>${neg[0].name}</b> نازل تحت الصفر (<b>${money(methodBalance(neg[0].id))}</b>). راجع الرصيد الابتدائي أو العمليات المسجلة عليه.` });
+    }
+  } catch (e) {}
+  return out;
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  switch (el.dataset.act) {
+    case 'wallets': openWalletsSheet(); break;
+    case 'save-wallet': saveWalletStart(el.dataset.id); break;
+    case 'save-transfer': saveTransferFromSheet(); break;
+    case 'del-transfer': deleteTransfer(el.dataset.id); break;
+    default: return;
+  }
+});
+
 /* ============================ إقلاع مع القفل ============================ */
 const _initCore9 = init;
 if (pinStoredRaw()) {
@@ -1168,4 +1328,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-}
+                         }
