@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#082C26"/>
+      <stop offset="1" stop-color="#12A183"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.7" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#3FCFAB" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#3FCFAB" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <rect x="107" y="212" width="298" height="196" rx="44" fill="#FFFFFF"/>
+  <path d="M107 232a44 44 0 0 1 44-44h210a44 44 0 0 1 44 44v30H107z" fill="#E2F4EE"/>
+  <rect x="318" y="296" width="87" height="66" rx="26" fill="#F2B544"/>
+  <circle cx="344" cy="329" r="9" fill="#0B3B34"/>
+  <circle cx="176" cy="196" r="52" fill="#F5C563"/>
+  <circle cx="176" cy="196" r="40" fill="#F2B544"/>
+  <text x="176" y="214" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="54" font-weight="700" fill="#0B3B34">£</text>
+</svg>
