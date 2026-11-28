@@ -1872,6 +1872,7 @@ function spendBetween(start, end) {
 function ymd(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
+const WK_SHORT = { 6: 'س', 0: 'ح', 1: 'ن', 2: 'ث', 3: 'ر', 4: 'خ', 5: 'ج' };
 function weekCardHTML() {
   if (month !== monthKey()) return '';
   const now = new Date();
@@ -1894,7 +1895,7 @@ function weekCardHTML() {
     const v = spendBetween(d, d);
     const isFuture = d > now;
     const h = v ? Math.max(Math.round((v / maxDay) * 46), 4) : 2;
-    bars.push(`<div class="wk-col"><div class="wk-bar ${isFuture ? 'fut' : ''}" style="height:${h}px" title="${dayLabel(ymd(d))}: ${money(v)}"></div><span>${DAYS_AR[d.getDay()][0]}</span></div>`);
+    bars.push(`<div class="wk-col"><div class="wk-bar ${isFuture ? 'fut' : ''}" style="height:${h}px" title="${dayLabel(ymd(d))}: ${money(v)}"></div><span>${WK_SHORT[d.getDay()]}</span></div>`);
   }
   return `<div class="section-head"><h2>أسبوعك</h2><span class="tiny muted">${DAYS_AR[start.getDay()]} ${start.getDate()} — ${DAYS_AR[end.getDay()]} ${end.getDate()}</span></div>
   <div class="card pad wk">
