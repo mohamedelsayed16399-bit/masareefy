@@ -1610,6 +1610,110 @@ document.addEventListener('click', (e) => {
   }
 });
 
+/* ============================ حقن الجولة 14: مقارنة شهرين ============================ */
+let cmpState = { a: monthKey(), b: addMonths(monthKey(), -1) };
+
+function cmpMonths() {
+  if (!cmpState.a || cmpState.a > monthKey()) cmpState.a = monthKey();
+  if (!cmpState.b) cmpState.b = addMonths(cmpState.a, -1);
+  return cmpState;
+}
+
+function cmpCardHTML() {
+  return `<button class="card pad" data-act="compare" style="display:block;width:100%;text-align:right;cursor:pointer">
+    <div class="row" style="gap:12px;align-items:center">
+      <span style="color:var(--brand)">${ic('chart','xl')}</span>
+      <div class="grow"><b class="small">قارن شهرين</b><div class="tiny muted" style="margin-top:3px">شوف الفرق بين أي شهرين بند بند، وأكتر حاجة زادت وأكتر حاجة وفّرت.</div></div>
+      <span class="tiny" style="color:var(--brand);font-weight:700">افتح</span>
+    </div>
+  </button>`;
+}
+
+function cmpTotals(key) {
+  const t = totals(key);
+  const inc = monthIncome(key) || t.inc;
+  return { inc: round2(inc), exp: round2(t.exp), saved: round2(inc - t.exp) };
+}
+
+function openCompareSheet() {
+  const m = cmpMonths();
+  const A = cmpTotals(m.a), B = cmpTotals(m.b);
+  const aCats = spendByCat(m.a), bCats = spendByCat(m.b);
+  const ids = Array.from(new Set(Object.keys(aCats).concat(Object.keys(bCats))));
+  const rows = ids.map(id => ({ id, a: round2(aCats[id] || 0), b: round2(bCats[id] || 0) }))
+    .map(r => Object.assign(r, { d: round2(r.a - r.b) }))
+    .sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  const maxV = Math.max(...rows.map(r => Math.max(r.a, r.b)), 1);
+  const diff = round2(A.exp - B.exp);
+  const pctDiff = B.exp > 0 ? Math.round((diff / B.exp) * 100) : null;
+  const up = rows.filter(r => r.d > 0)[0];
+  const down = rows.filter(r => r.d < 0).sort((x, y) => x.d - y.d)[0];
+  const monthPick = (which) => `<div class="row" style="gap:6px;align-items:center;justify-content:space-between">
+      <button class="icon-btn" style="background:var(--bg-2);color:var(--ink);border-color:var(--line);width:30px;height:30px" data-act="cmp-move" data-w="${which}" data-d="-1" aria-label="الشهر السابق">‹</button>
+      <b class="small" style="flex:1;text-align:center">${monthLabel(m[which])}</b>
+      <button class="icon-btn" style="background:var(--bg-2);color:var(--ink);border-color:var(--line);width:30px;height:30px" data-act="cmp-move" data-w="${which}" data-d="1" aria-label="الشهر التالي" ${m[which] >= monthKey() ? 'disabled' : ''}>›</button>
+    </div>`;
+  openSheet(`${sheetHeader('قارن شهرين', 'المقارنة بين مصاريف الشهرين')}
+    <div class="card pad" style="margin-bottom:12px">
+      <div class="row" style="gap:10px">
+        <div style="flex:1"><div class="tiny muted" style="margin-bottom:4px">الشهر الأول</div>${monthPick('a')}</div>
+        <div style="flex:1"><div class="tiny muted" style="margin-bottom:4px">الشهر التاني</div>${monthPick('b')}</div>
+      </div>
+    </div>
+    <div class="stat-grid" style="margin-bottom:12px">
+      <div class="stat"><div class="k">مصروف ${monthLabel(m.a)}</div><div class="v">${num(A.exp)}</div><div class="d">${pctDiff == null ? 'مفيش مصاريف في ' + monthLabel(m.b) : (pctDiff > 0 ? 'أعلى بـ ' + pctDiff + '٪' : (pctDiff < 0 ? 'أقل بـ ' + Math.abs(pctDiff) + '٪' : 'زي الشهر التاني'))}</div></div>
+      <div class="stat"><div class="k">مصروف ${monthLabel(m.b)}</div><div class="v">${num(B.exp)}</div><div class="d">${diff === 0 ? 'زي الشهر الأول بالظبط' : (diff > 0 ? 'الشهر الأول أعلى بـ ' + money(diff) : 'الشهر الأول أقل بـ ' + money(Math.abs(diff)))}</div></div>
+    </div>
+    ${up || down ? `<div class="card pad" style="margin-bottom:12px">
+      ${up ? `<div class="row" style="gap:8px;align-items:flex-start"><span class="tone-bad">${ic('trendUp')}</span><div class="grow"><b class="small">أكتر حاجة زادت: ${esc((CAT[up.id] || CAT.other).name)}</b><div class="tiny muted" style="margin-top:2px">+${money(up.d)} مقارنة بـ ${monthLabel(m.b)}</div></div></div>` : ''}
+      ${down ? `<div class="row" style="gap:8px;align-items:flex-start;${up ? 'margin-top:10px' : ''}"><span class="tone-good">${ic('trendDown')}</span><div class="grow"><b class="small">أكتر حاجة وفّرت: ${esc((CAT[down.id] || CAT.other).name)}</b><div class="tiny muted" style="margin-top:2px">−${money(Math.abs(down.d))} مقارنة بـ ${monthLabel(m.b)}</div></div></div>` : ''}
+    </div>` : ''}
+    ${rows.length ? `<div class="tiny muted" style="font-weight:700;margin:0 2px 8px">بند بند</div>
+      <div class="card pad">${rows.map(r => {
+        const c = CAT[r.id] || CAT.other;
+        const wa = clamp((r.a / maxV) * 100, 0, 100), wb = clamp((r.b / maxV) * 100, 0, 100);
+        return `<div style="margin-bottom:12px">
+          <div class="row" style="justify-content:space-between;margin-bottom:5px">
+            <div class="row" style="gap:6px"><span>${ic(c.icon)}</span><span class="small" style="font-weight:700">${esc(c.name)}</span></div>
+            <span class="tiny ${r.d > 0 ? 'tone-bad' : (r.d < 0 ? 'tone-good' : 'muted')}" style="font-weight:700">${r.d === 0 ? 'بدون تغيير' : (r.d > 0 ? '+' : '−') + num(Math.abs(r.d))}</span>
+          </div>
+          <div class="progress" style="height:6px;margin-bottom:4px"><i style="width:${wa}%;background:${c.color}"></i></div>
+          <div class="progress" style="height:6px;opacity:.45"><i style="width:${wb}%;background:${c.color}"></i></div>
+          <div class="tiny muted" style="margin-top:3px">${num(r.a)} مقابل ${num(r.b)}</div>
+        </div>`;
+      }).join('')}</div>` : `<div class="empty" style="padding:16px 6px"><h3 style="font-size:15px">مفيش مصاريف في الشهرين دول</h3><p>اختار شهرين فيهم عمليات عشان تشوف المقارنة.</p></div>`}
+    <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">تمام</button></div>`);
+}
+
+const _renderCore14 = render;
+render = function () {
+  _renderCore14();
+  try {
+    if (view !== 'reports') return;
+    const root = document.getElementById('view');
+    if (!root) return;
+    const head = root.querySelector('.section-head');
+    if (head && !root.querySelector('[data-act="compare"]')) head.insertAdjacentHTML('afterend', '<div class="section">' + cmpCardHTML() + '</div>');
+  } catch (e) { console.error('extras14', e); }
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  switch (el.dataset.act) {
+    case 'compare': cmpState = { a: month, b: addMonths(month, -1) }; openCompareSheet(); break;
+    case 'cmp-move': {
+      const w = el.dataset.w, d = Number(el.dataset.d) || 0;
+      const next = addMonths(cmpState[w], d);
+      if (next > monthKey()) break;
+      cmpState[w] = next;
+      openCompareSheet();
+      break;
+    }
+    default: return;
+  }
+});
+
 /* ============================ إقلاع مع القفل ============================ */
 const _initCore9 = init;
 if (pinStoredRaw()) {
@@ -1621,4 +1725,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-          }
+}
