@@ -529,4 +529,192 @@ function runCsvImport() {
   toast('تم استيراد ' + added + ' عملية' + (skipped ? ' وتخطي ' + skipped + ' مكرر' : ''));
 }
 
+/* ============================ الديون والسلف ============================ */
+let debtForm = { dir: 'to_me', person: '', amount: '', note: '' };
+let debtShowHistory = false;
+
+function debtsList() { if (!Array.isArray(state.debts)) state.debts = []; return state.debts; }
+function openDebts() { return debtsList().filter(d => d.open); }
+function debtTotals() {
+  const open = openDebts();
+  return {
+    toMe: open.filter(d => d.dir === 'to_me').reduce((a, d) => a + (Number(d.amount) || 0), 0),
+    byMe: open.filter(d => d.dir === 'by_me').reduce((a, d) => a + (Number(d.amount) || 0), 0),
+    count: open.length
+  };
+}
+
+function debtsCardHTML() {
+  const t = debtTotals();
+  if (!t.count) return '';
+  return `<button class="card pad" data-act="debts" style="display:block;width:100%;text-align:right;cursor:pointer">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span class="tiny muted" style="font-weight:700">ديون وسلف</span>
+      <span class="tiny muted">${t.count} ${t.count > 1 ? 'ديون مفتوحة' : 'دين مفتوح'} · اضغط للإدارة</span>
+    </div>
+    <div class="row" style="gap:8px;margin-top:9px">
+      <span style="flex:1;background:rgba(14,124,102,.08);border-radius:11px;padding:8px 10px"><span class="tiny muted">ليك</span><br><b class="tnum" style="color:var(--ok);font-size:15px">${money(t.toMe)}</b></span>
+      <span style="flex:1;background:rgba(220,38,38,.07);border-radius:11px;padding:8px 10px"><span class="tiny muted">عليك</span><br><b class="tnum" style="color:var(--danger);font-size:15px">${money(t.byMe)}</b></span>
+    </div>
+  </button>`;
+}
+
+function debtRowHTML(d) {
+  const toMe = d.dir === 'to_me';
+  return `<div class="csv-row" style="align-items:center">
+    <span class="avatar" style="background:${toMe ? 'rgba(14,124,102,.12)' : 'rgba(220,38,38,.10)'};font-weight:800">${esc((d.person || '؟').trim().charAt(0))}</span>
+    <div class="grow"><b>${esc(d.person)}</b><div class="tiny muted">${toMe ? 'لك عنده' : 'عليك له'}${d.note ? ' · ' + esc(d.note) : ''} · ${dayLabel(d.open ? ymd(new Date(d.createdAt)) : (d.settledAt ? ymd(new Date(d.settledAt)) : ymd(new Date(d.createdAt))))}</div></div>
+    <span class="tnum" style="font-weight:800;font-size:13px;color:${toMe ? 'var(--ok)' : 'var(--danger)'}">${money(d.amount)}</span>
+    ${d.open ? `<button class="btn ghost" data-act="settle-debt" data-id="${d.id}" style="padding:6px 10px;font-size:12px">اتسوّى</button>
+    <button class="link" data-act="del-debt" data-id="${d.id}" style="color:var(--danger);font-size:12px">حذف</button>` : '<span class="tiny muted">تمت</span>'}
+  </div>`;
+}
+
+function openDebtsSheet() {
+  const open = openDebts().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const hist = debtsList().filter(d => !d.open).sort((a, b) => (b.settledAt || 0) - (a.settledAt || 0));
+  const t = debtTotals();
+  openSheet(`${sheetHeader('الديون والسلف', t.count ? 'ليك ' + money(t.toMe) + ' · عليك ' + money(t.byMe) : 'سجّل اللي ليك واللي عليك')}
+    <div class="seg" role="group" aria-label="اتجاه الدين">
+      <button class="inc" data-act="debt-dir" data-v="to_me" aria-pressed="${debtForm.dir === 'to_me'}">لي (هيرجعهولي)</button>
+      <button class="exp" data-act="debt-dir" data-v="by_me" aria-pressed="${debtForm.dir === 'by_me'}">علي (لازم أرجعه)</button>
+    </div>
+    <div class="field"><label>مين؟</label><input id="debtPerson" class="input" data-autofocus maxlength="40" placeholder="مثال: أحمد" autocomplete="off" value="${esc(debtForm.person)}"></div>
+    <div class="field"><label>المبلغ</label><input id="debtAmount" class="input" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(debtForm.amount)}"></div>
+    <div class="field"><label>ملاحظة (اختياري)</label><input id="debtNote" class="input" maxlength="80" placeholder="مثال: سلفة آخر الشهر" autocomplete="off" value="${esc(debtForm.note)}"></div>
+    <button class="btn" data-act="save-debt" style="width:100%;margin-bottom:14px">سجّل الدين</button>
+    ${open.length ? `<div class="tiny muted" style="font-weight:700;margin:0 2px 8px">مفتوحة (${open.length})</div><div class="csv-preview">${open.map(debtRowHTML).join('')}</div>`
+      : `<div class="empty" style="padding:14px 6px"><h3 style="font-size:15px">مفيش ديون مفتوحة</h3><p>لو ليك فلوس عند حد أو عليك لحد، سجّلها هنا عشان متتنساش.</p></div>`}
+    ${hist.length ? `<button class="link" data-act="debt-history" style="margin-top:10px">${debtShowHistory ? 'إخفاء' : 'عرض'} المسوّاة (${hist.length})</button>
+      ${debtShowHistory ? `<div class="csv-preview" style="opacity:.75">${hist.map(debtRowHTML).join('')}</div>` : ''}` : ''}
+    <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">تمام</button></div>`);
+}
+
+function syncDebtFields() {
+  const p = document.getElementById('debtPerson');
+  const a = document.getElementById('debtAmount');
+  const n = document.getElementById('debtNote');
+  if (p) debtForm.person = p.value;
+  if (a) debtForm.amount = a.value;
+  if (n) debtForm.note = n.value;
+}
+
+function saveDebtFromSheet() {
+  syncDebtFields();
+  const personEl = document.getElementById('debtPerson');
+  const amountEl = document.getElementById('debtAmount');
+  const person = String(debtForm.person || '').trim();
+  if (!person) { toast('اكتب اسم الشخص'); if (personEl) personEl.focus(); return; }
+  let amount = round2(evalAmount((amountEl && amountEl.value) || ''));
+  if (!isFinite(amount)) amount = round2(parseFloat(String(normDigits((amountEl && amountEl.value) || '')).replace(',', '.')));
+  if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح أكبر من صفر'); if (amountEl) amountEl.focus(); return; }
+  if (amount > 100000000) { toast('المبلغ كبير جدًا'); return; }
+  debtsList().push({ id: uid(), person: person.slice(0, 40), amount, dir: debtForm.dir, note: String(debtForm.note || '').trim().slice(0, 80), open: true, createdAt: Date.now() });
+  debtForm = { dir: debtForm.dir, person: '', amount: '', note: '' };
+  vibrate(); save(); render(); openDebtsSheet();
+  toast(debtForm.dir === 'to_me' ? 'اتسجل: ليك عند ' + person : 'اتسجل: عليك لـ ' + person);
+}
+
+function settleDebt(id) {
+  const d = debtsList().find(x => x.id === id);
+  if (!d || !d.open) return;
+  d.open = false; d.settledAt = Date.now();
+  const toMe = d.dir === 'to_me';
+  state.tx.push({ id: uid(), type: toMe ? 'income' : 'expense', amount: Number(d.amount) || 0, cat: toMe ? 'otherin' : 'debts', date: todayStr(), note: (toMe ? 'تحصيل دين من ' : 'سداد دين لـ ') + d.person, method: 'cash', src: 'debt', createdAt: Date.now() });
+  vibrate(); save(); render(); openDebtsSheet();
+  toast(toMe ? 'تم التحصيل وتسجيله كدخل' : 'تم السداد وتسجيله كمصروف');
+}
+
+function deleteDebt(id) {
+  const d = debtsList().find(x => x.id === id);
+  state.debts = debtsList().filter(x => x.id !== id);
+  save(); render(); openDebtsSheet();
+  toast('اتحذف الدين' + (d ? ' (' + esc(d.person) + ')' : ''));
+}
+
+/* ============================ نظرة السنة ============================ */
+function yearSectionHTML() {
+  const y = Number(month.slice(0, 4));
+  const curKey = monthKey();
+  const vals = [];
+  for (let m = 1; m <= 12; m++) {
+    const k = y + '-' + String(m).padStart(2, '0');
+    const open = k <= curKey;
+    const v = open ? totals(k).exp : 0;
+    vals.push({ k, m, v, open });
+  }
+  const max = Math.max.apply(null, vals.map(x => x.v).concat([1]));
+  const totalY = vals.reduce((a, x) => a + x.v, 0);
+  const busiest = vals.filter(x => x.v > 0).sort((a, b) => b.v - a.v)[0];
+  const cols = vals.map(x => {
+    const h = x.v > 0 ? Math.max(Math.round((x.v / max) * 96), 6) : 3;
+    const cur = x.k === month;
+    return `<button class="year-col" data-act="${x.open ? 'jump-month' : 'noop'}" data-key="${x.k}" ${x.open ? '' : 'disabled'} style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:${x.open ? 'pointer' : 'default'}" aria-label="${monthLabel(x.k)}${x.v ? ' — ' + money(x.v) : ''}">
+      <span class="tiny ${x.v ? 'muted' : ''}" style="font-size:9px;${x.v ? '' : 'opacity:.35'}">${x.v ? shortMoney(x.v) : '·'}</span>
+      <span style="width:70%;max-width:22px;height:${h}px;border-radius:5px;background:${cur ? 'var(--brand, #0E7C66)' : 'rgba(14,124,102,.30)'};${x.v ? '' : 'background:var(--bg-2)'}"></span>
+      <span class="tiny" style="font-size:9.5px;${cur ? 'font-weight:800' : 'opacity:.6'}">${MONTHS_AR[x.m - 1].slice(0, 4)}</span>
+    </button>`;
+  }).join('');
+  return `<div class="section"><div class="section-head"><h2>نظرة السنة ${y}</h2><span class="tiny muted">إجمالي ${shortMoney(totalY)}</span></div>
+    <div class="card pad">
+      <div style="display:flex;gap:4px;align-items:flex-end">${cols}</div>
+      ${busiest ? `<div class="tiny muted" style="margin-top:10px">أعلى شهر صرفًا: ${MONTHS_AR[busiest.m - 1]} (${money(busiest.v)}) · اضغط على أي شهر للانتقال له</div>` : `<div class="tiny muted" style="margin-top:10px">سجّل عمليات عشان تشوف توزيع سنتك هنا.</div>`}
+    </div></div>`;
+}
+
+/* ============================ حقن الواجهة والأحداث ============================ */
+const _renderCore7 = render;
+render = function () {
+  _renderCore7();
+  try {
+    const root = document.getElementById('view');
+    if (!root) return;
+    if (view === 'home') {
+      const dc = debtsCardHTML();
+      if (dc) {
+        const wk = root.querySelector('.wk');
+        const daily = root.querySelector('.daily-card');
+        const anchor = (wk && wk.closest('.section')) || (daily && daily.closest('.section')) || root.querySelector('.section');
+        if (anchor) anchor.insertAdjacentHTML('afterend', '<div class="section">' + dc + '</div>');
+      }
+    } else if (view === 'reports') {
+      const main = root.querySelector('main.page') || root;
+      main.insertAdjacentHTML('beforeend', yearSectionHTML());
+    }
+  } catch (e) { console.error('extras7', e); }
+};
+
+const _insightsCore7 = insightsFor;
+insightsFor = function (key) {
+  const out = _insightsCore7(key);
+  try {
+    if (key === monthKey()) {
+      const t = debtTotals();
+      if (t.byMe > 0) out.push({ tone: 'warn', icon: 'debts', title: 'عليك ديون مفتوحة', text: `عليك <b>${money(t.byMe)}</b> لناس. سدادها أولى من أي ادخار أو صرف زيادة.` });
+      else if (t.toMe > 0) out.push({ tone: 'good', icon: 'debts', title: 'ليك فلوس عند الناس', text: `ليك <b>${money(t.toMe)}</b> مفتوحة عند ناس. فكّرهم بيها بلطف، متتنساش.` });
+    }
+  } catch (e) {}
+  return out;
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  switch (act) {
+    case 'debts': debtForm = { dir: 'to_me', person: '', amount: '', note: '' }; openDebtsSheet(); break;
+    case 'debt-dir': syncDebtFields(); debtForm.dir = el.dataset.v === 'by_me' ? 'by_me' : 'to_me'; openDebtsSheet(); break;
+    case 'save-debt': saveDebtFromSheet(); break;
+    case 'settle-debt': settleDebt(el.dataset.id); break;
+    case 'del-debt': deleteDebt(el.dataset.id); break;
+    case 'debt-history': debtShowHistory = !debtShowHistory; openDebtsSheet(); break;
+    case 'jump-month': {
+      const k = el.dataset.key;
+      if (k && k <= monthKey()) { month = k; txnFilter.month = k; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      break;
+    }
+    default: return;
+  }
+});
+
 init();
