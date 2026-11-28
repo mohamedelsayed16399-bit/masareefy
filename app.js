@@ -168,7 +168,7 @@ function defaultState() {
 let state = defaultState();
 let view = 'home';
 let month = monthKey();
-let txnFilter = { q: '', type: 'all', cat: 'all', month: monthKey() };
+let txnFilter = { q: '', type: 'all', cat: 'all', month: monthKey(), all: false };
 
 function loadState() {
   try {
@@ -229,8 +229,11 @@ function catOf(t) { return CAT[t.cat] || (t.type === 'income' ? INCOME_CATS[INCO
 
 /* ============================ واجهة: توست وشيت ============================ */
 let toastTimer = null;
+let toastActFn = null;
 function toast(msg) {
   const el = $('#toast');
+  toastActFn = null;
+  el.classList.remove('act');
   el.textContent = msg;
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add('show'));
@@ -239,6 +242,20 @@ function toast(msg) {
     el.classList.remove('show');
     setTimeout(() => { el.hidden = true; }, 220);
   }, 2400);
+}
+function toastAction(msg, label, fn) {
+  const el = $('#toast');
+  el.innerHTML = `<span>${esc(msg)}</span><button class="toast-act" id="toastAct" type="button">${esc(label)}</button>`;
+  el.hidden = false;
+  el.classList.add('act');
+  requestAnimationFrame(() => el.classList.add('show'));
+  toastActFn = fn;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+    toastActFn = null;
+    setTimeout(() => { el.hidden = true; el.innerHTML = ''; }, 240);
+  }, 6000);
 }
 function openSheet(html, opts = {}) {
   const sheet = $('#sheet'), back = $('#backdrop');
@@ -566,7 +583,7 @@ function renderHome() {
 function filteredTxns() {
   const q = txnFilter.q.trim().toLowerCase();
   return state.tx.filter(t => {
-    if (monthOf(t.date) !== txnFilter.month) return false;
+    if (!txnFilter.all && monthOf(t.date) !== txnFilter.month) return false;
     if (txnFilter.type !== 'all' && t.type !== txnFilter.type) return false;
     if (txnFilter.cat !== 'all' && t.cat !== txnFilter.cat) return false;
     if (q) {
@@ -591,8 +608,8 @@ function renderTxns() {
       <h2 style="font-size:19px">العمليات</h2>
       <div class="row" style="gap:4px">
         <button class="icon-btn" style="background:var(--card);color:var(--ink);border-color:var(--line)" data-act="prev-month" aria-label="الشهر السابق"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <span class="small" style="font-weight:700;min-width:96px;text-align:center">${monthLabel(txnFilter.month)}</span>
-        <button class="icon-btn" style="background:var(--card);color:var(--ink);border-color:var(--line)" data-act="next-month" aria-label="الشهر التالي" ${txnFilter.month >= monthKey() ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <span class="small" style="font-weight:700;min-width:96px;text-align:center">${txnFilter.all ? 'كل الشهور' : monthLabel(txnFilter.month)}</span>
+        <button class="icon-btn" style="background:var(--card);color:var(--ink);border-color:var(--line)" data-act="next-month" aria-label="الشهر التالي" ${txnFilter.all || txnFilter.month >= monthKey() ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
     </div>
     <div class="search">
@@ -603,6 +620,7 @@ function renderTxns() {
       ${[['all','الكل'],['expense','مصروف'],['income','دخل']].map(([v, n]) =>
         `<button class="chip" data-act="filter-type" data-v="${v}" aria-pressed="${txnFilter.type === v}">${n}</button>`).join('')}
       ${txnFilter.cat !== 'all' ? `<button class="chip" data-act="filter-cat" data-v="all" aria-pressed="true">${esc((CAT[txnFilter.cat] || {}).name || '')} ✕</button>` : ''}
+      <button class="chip" data-act="toggle-scope" aria-pressed="${txnFilter.all}">كل الشهور</button>
     </div>
     <div class="stat-grid" style="margin-bottom:14px">
       <div class="stat"><div class="k">مصروف الفترة</div><div class="v tone-bad">${num(exp)}</div><div class="d">${list.filter(t => t.type === 'expense').length} عملية</div></div>
@@ -623,6 +641,7 @@ function renderTxns() {
 
 /* ============================ إضافة / تعديل عملية ============================ */
 let sheetForm = null;
+let lastDeleted = null;
 
 function defaultDateForMonth() {
   const cur = monthKey();
@@ -753,19 +772,20 @@ function saveTxFromSheet() {
 }
 
 function deleteTx(id) {
-  const t = state.tx.find(x => x.id === id);
-  if (!t) return;
-  openSheet(`${sheetHeader('حذف العملية', 'مش هينفع ترجع بعد الحذف')}
-    <div class="card pad" style="margin-bottom:16px">
-      <div class="row" style="gap:12px">
-        <span class="avatar" style="width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:19px;background:${catOf(t).color}1A">${ic(catOf(t).icon)}</span>
-        <div class="grow"><b>${esc(t.note || catOf(t).name)}</b><div class="small muted">${money(t.amount)} · ${dayLabel(t.date)}</div></div>
-      </div>
-    </div>
-    <div class="sheet-actions">
-      <button class="btn ghost" data-act="close-sheet">إلغاء</button>
-      <button class="btn danger" data-act="confirm-delete" data-id="${id}">احذف</button>
-    </div>`);
+  const idx = state.tx.findIndex(x => x.id === id);
+  if (idx < 0) return;
+  const removed = state.tx[idx];
+  state.tx.splice(idx, 1);
+  lastDeleted = { tx: removed, idx };
+  save(); closeSheet(); render();
+  toastAction('تم حذف ' + money(removed.amount) + ' من ' + catOf(removed).name, 'تراجع', undoDelete);
+}
+function undoDelete() {
+  if (!lastDeleted) return;
+  const at = Math.min(lastDeleted.idx, state.tx.length);
+  state.tx.splice(at, 0, lastDeleted.tx);
+  lastDeleted = null;
+  save(); render(); toast('تم الرجوع عن الحذف');
 }
 
 /* ============================ الميزانية ============================ */
@@ -952,6 +972,17 @@ function openFixedSheet() {
 }
 
 /* ============================ التقارير ============================ */
+function projectedExpense(key) {
+  const t = totals(key);
+  const dim = daysInMonth(key);
+  if (key === monthKey()) {
+    const elapsed = Math.max(daysElapsed(key), 1);
+    const avg = t.exp / elapsed;
+    return { value: Math.round(avg * dim), avg, elapsed, dim, actual: t.exp, isNow: true };
+  }
+  return { value: t.exp, avg: t.exp / dim, elapsed: dim, dim, actual: t.exp, isNow: false };
+}
+
 function monthSeries(n) {
   const out = [];
   for (let i = n - 1; i >= 0; i--) {
@@ -1025,6 +1056,27 @@ function renderReports() {
       <div class="stat"><div class="k">${saved >= 0 ? 'الادخار' : 'العجز'}</div><div class="v ${saved >= 0 ? 'tone-good' : 'tone-bad'}">${num(Math.abs(saved))}</div><div class="d">${inc > 0 ? pct((saved / inc) * 100) + ' من الدخل' : 'حدّد دخلك'}</div></div>
       <div class="stat"><div class="k">متوسط اليوم</div><div class="v">${num(Math.round(avgDay))}</div><div class="d">${elapsed} يوم</div></div>
     </div>
+    ${(() => {
+      const p = projectedExpense(month);
+      const vsIncome = inc > 0 ? (p.value / inc) * 100 : null;
+      const over = vsIncome !== null && vsIncome > 100;
+      return `<div class="section">
+      <div class="section-head"><h2>متوقع نهاية الشهر</h2><span class="tiny muted">${p.isNow ? 'بناءً على ' + p.elapsed + ' يوم' : 'الشهر خلص'}</span></div>
+      <div class="card pad proj">
+        <div class="row" style="align-items:flex-end;gap:10px">
+          <div class="grow">
+            <div class="tiny muted">لو مشيت بنفس المعدل (${num(Math.round(p.avg))} ج.م/يوم)</div>
+            <div class="proj-v ${over ? 'tone-bad' : ''}">${num(p.value)} <span>ج.م</span></div>
+          </div>
+          ${vsIncome !== null ? `<div class="proj-badge ${over ? 'bad' : 'good'}">${over ? 'فوق الدخل ' : 'من الدخل '}${pct(vsIncome)}</div>` : ''}
+        </div>
+        ${vsIncome !== null ? `<div class="progress" style="height:8px;margin-top:10px"><i style="width:${clamp(vsIncome, 3, 100)}%;background:${over ? 'var(--danger)' : 'var(--brand)'}"></i></div>
+        <div class="tiny muted" style="margin-top:6px">${over
+          ? 'بالمعدل ده هتتعدى دخلك بـ ' + money(Math.round(p.value - inc)) + ' قبل نهاية الشهر.'
+          : 'باقي ' + money(Math.max(Math.round(inc - p.value), 0)) + ' من دخلك لو صرفت بنفس المعدل.'}</div>` : ''}
+      </div>
+    </div>`;
+    })()}
     <div class="section">
       <div class="section-head"><h2>آخر 6 شهور</h2><span class="tiny muted">مصروف / دخل</span></div>
       <div class="card pad">
@@ -1065,14 +1117,14 @@ function renderReports() {
           const deltaHTML = delta === null
             ? '<span class="tiny muted">أول شهر</span>'
             : `<span class="tiny ${Math.abs(delta) < 3 ? 'muted' : (delta > 0 ? 'tone-bad' : 'tone-good')}">${delta > 0 ? '▲' : '▼'} ${pct(Math.abs(delta))} عن الشهر الماضي</span>`;
-          return `<div class="cat-row">
+          return `<button class="cat-row cat-row-btn" data-act="cat-drill" data-cat="${id}">
             <span class="avatar" style="background:${c.color}1A">${ic(c.icon)}</span>
             <div class="body">
               <div class="l1"><span>${esc(c.name)}</span><span>${num(v)} ج.م</span></div>
               <div class="progress" style="height:6px"><i style="width:${clamp((v / totalExp) * 100, 2, 100)}%;background:${c.color}"></i></div>
               <div class="l2"><span>${cnt} عملية · ${deltaHTML}</span><span>${pct((v / totalExp) * 100)}</span></div>
             </div>
-          </div>`;
+          </button>`;
         }).join('') : `<div class="empty" style="padding:14px 6px"><div class="art">${ic('chart','xl')}</div><h3>مفيش بيانات للشهر ده</h3><p>اختار شهر تاني أو سجّل عمليات جديدة.</p></div>`}
       </div>
     </div>
@@ -1083,6 +1135,7 @@ function renderReports() {
         <button class="setting" data-act="export-json"><span class="ic">${ic('save')}</span><span class="tx"><span class="t1">نسخة احتياطية كاملة</span><span class="t2">ملف JSON بكل بياناتك وميزانيتك</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="import-json"><span class="ic">${ic('download')}</span><span class="tx"><span class="t1">استرجاع نسخة احتياطية</span><span class="t2">استورد ملف JSON سبق صدّرته</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="share-summary"><span class="ic">${ic('chart')}</span><span class="tx"><span class="t1">شارك ملخص الشهر</span><span class="t2">نص مختصر بالدخل والمصروف وأكبر بند</span></span><span class="arrow">←</span></button>
+        <button class="setting" data-act="share-image"><span class="ic">${ic('share')}</span><span class="tx"><span class="t1">شارك صورة الملخص</span><span class="t2">صورة جاهزة للواتساب فيها أرقام الشهر وأكبر البنود</span></span><span class="arrow">←</span></button>
         <button class="setting" data-act="share-app"><span class="ic">${ic('share')}</span><span class="tx"><span class="t1">شارك التطبيق</span><span class="t2">ابعت اللينك لأصحابك</span></span><span class="arrow">←</span></button>
       </div>
     </div>
@@ -1320,6 +1373,13 @@ function changeMonth(delta) {
 }
 
 document.addEventListener('click', (e) => {
+  if (e.target.closest('#toastAct')) {
+    const fn = toastActFn; toastActFn = null;
+    const el = $('#toast'); el.classList.remove('show');
+    setTimeout(() => { el.hidden = true; el.innerHTML = ''; }, 240);
+    if (fn) fn();
+    return;
+  }
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
   const tab = e.target.closest('.tab');
   if (tab) { go(tab.dataset.view); return; }
@@ -1337,8 +1397,7 @@ document.addEventListener('click', (e) => {
     case 'save-tx': saveTxFromSheet(); break;
     case 'delete-tx': if (sheetForm && sheetForm.id) deleteTx(sheetForm.id); break;
     case 'confirm-delete': {
-      state.tx = state.tx.filter(x => x.id !== id);
-      save(); closeSheet(); render(); toast('تم حذف العملية');
+      deleteTx(id);
       break;
     }
     case 'set-type': {
@@ -1377,6 +1436,9 @@ document.addEventListener('click', (e) => {
     case 'prev-month': changeMonth(-1); break;
     case 'next-month': changeMonth(1); break;
     case 'filter-type': txnFilter.type = v; render(); break;
+    case 'toggle-scope': txnFilter.all = !txnFilter.all; render(); break;
+    case 'cat-drill': openCatDrill(el.dataset.cat); break;
+    case 'share-image': shareMonthImage(); break;
     case 'filter-cat': txnFilter.cat = v; render(); break;
     case 'set-limit': openLimitSheet(el.dataset.cat); break;
     case 'save-limit': {
@@ -1542,6 +1604,143 @@ async function doInstall() {
       </div>
       <div class="sheet-actions"><button class="btn block" data-act="close-sheet">تمام</button></div>`);
   }
+}
+
+/* ============================ تفاصيل بند ============================ */
+function openCatDrill(catId) {
+  const c = CAT[catId] || CAT.other;
+  const list = state.tx
+    .filter(t => t.type === 'expense' && monthOf(t.date) === month && t.cat === catId)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+  const total = list.reduce((a, t) => a + Number(t.amount || 0), 0);
+  const avg = list.length ? total / list.length : 0;
+  const dayAvg = total / Math.max(daysElapsed(month), 1);
+  const limit = Number(state.budgets[catId] || 0);
+  const allExp = totals(month).exp;
+  const usedPct = allExp > 0 ? (total / allExp) * 100 : 0;
+  const big = list.slice().sort((a, b) => b.amount - a.amount)[0];
+  openSheet(`${sheetHeader(c.name, monthLabel(month) + ' · ' + list.length + ' عملية')}
+    <div class="stat-grid" style="margin-bottom:12px">
+      <div class="stat"><div class="k">إجمالي البند</div><div class="v">${num(total)}</div><div class="d">${pct(usedPct)} من مصروف الشهر</div></div>
+      <div class="stat"><div class="k">متوسط العملية</div><div class="v">${num(Math.round(avg))}</div><div class="d">${num(Math.round(dayAvg))} ج.م/يوم</div></div>
+    </div>
+    ${limit > 0 ? `<div class="card pad" style="margin-bottom:12px">
+      <div class="row" style="justify-content:space-between"><span class="small" style="font-weight:700">حد الميزانية</span><span class="small tnum ${total > limit ? 'tone-bad' : 'muted'}">${num(total)} من ${num(limit)}</span></div>
+      <div class="progress" style="height:7px;margin-top:8px"><i style="width:${clamp((total / limit) * 100, 2, 100)}%;background:${total > limit ? 'var(--danger)' : c.color}"></i></div>
+    </div>` : ''}
+    ${big && list.length > 1 ? `<div class="tiny muted" style="margin:0 2px 8px">أكبر عملية: ${esc(big.note || c.name)} — ${money(big.amount)} (${dayLabel(big.date)})</div>` : ''}
+    ${list.length ? `<div class="tx-list">${list.map(txRowHTML).join('')}</div>`
+      : `<div class="empty" style="padding:18px 6px"><div class="art">${ic('search','xl')}</div><h3>مفيش عمليات في البند ده</h3><p>مفيش أي مصروف مسجّل على ${esc(c.name)} في ${monthLabel(month)}.</p></div>`}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="close-sheet">تمام</button>
+      <button class="btn" data-act="add">${ic('plus')} أضف عملية</button>
+    </div>`);
+}
+
+/* ============================ صورة الملخص ============================ */
+function monthCanvas(key) {
+  const W = 1080, H = 1350;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#0B3B34'); bg.addColorStop(0.55, '#116052'); bg.addColorStop(1, '#0A2F2A');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.textAlign = 'right'; g.direction = 'rtl'; g.textBaseline = 'alphabetic';
+  const font = (w, size) => `${w} ${size}px "Segoe UI", system-ui, "Noto Sans Arabic", "Tahoma", sans-serif`;
+  const t = totals(key);
+  const inc = monthIncome(key) || t.inc;
+  const saved = inc - t.exp;
+  const rows = Object.entries(spendByCat(key)).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxRow = rows.length ? rows[0][1] : 1;
+  const R = W - 90;
+  const L = 90;
+
+  g.fillStyle = 'rgba(255,255,255,.14)';
+  g.beginPath();
+  if (g.roundRect) g.roundRect(L, 90, W - L * 2, 150, 34); else g.rect(L, 90, W - L * 2, 150);
+  g.fill();
+  g.fillStyle = '#FFFFFF'; g.font = font(800, 58);
+  g.fillText('مصاريفي', R - 36, 165);
+  g.fillStyle = 'rgba(255,255,255,.78)'; g.font = font(600, 34);
+  g.fillText(monthLabel(key), R - 36, 215);
+  g.textAlign = 'left';
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = font(600, 28);
+  g.fillText('ملخص الشهر', L + 36, 200);
+  g.textAlign = 'right';
+
+  const bw = (W - L * 2 - 30) / 2;
+  const blocks = [
+    { label: 'الدخل', value: money(inc), x: R - bw },
+    { label: 'المصروف', value: money(t.exp), x: R - bw * 2 - 30 }
+  ];
+  blocks.forEach((b, i) => {
+    g.fillStyle = 'rgba(255,255,255,.10)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(b.x, 290, bw, 210, 30); else g.rect(b.x, 290, bw, 210);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,.62)'; g.font = font(600, 30);
+    g.fillText(b.label, b.x + bw - 30, 348);
+    g.fillStyle = i === 0 ? '#7BE3B4' : '#FFC9A3'; g.font = font(800, 46);
+    g.fillText(b.value, b.x + bw - 30, 425);
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.font = font(600, 24);
+    g.fillText(i === 0 ? monthLabel(key) : (inc > 0 ? pct((t.exp / inc) * 100) + ' من الدخل' : 'بدون دخل محدد'), b.x + bw - 30, 470);
+  });
+
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.font = font(700, 34);
+  g.fillText((saved >= 0 ? 'الادخار: ' : 'العجز: ') + money(Math.abs(saved)), R, 585);
+
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = font(600, 30);
+  g.fillText('أكبر البنود', R, 665);
+  let y = 720;
+  if (!rows.length) {
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = font(600, 32);
+    g.fillText('مفيش مصاريف مسجلة الشهر ده', R, y + 30);
+  }
+  rows.forEach(([id, v]) => {
+    const c = CAT[id] || CAT.other;
+    g.fillStyle = 'rgba(255,255,255,.94)'; g.font = font(700, 32);
+    g.fillText(c.name, R, y);
+    g.fillStyle = 'rgba(255,255,255,.66)'; g.font = font(600, 28);
+    g.textAlign = 'left';
+    g.fillText(money(v), L, y);
+    g.textAlign = 'right';
+    const barW = Math.max((v / maxRow) * (W - L * 2), 8);
+    g.fillStyle = 'rgba(255,255,255,.14)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(L, y + 16, W - L * 2, 12, 6); else g.rect(L, y + 16, W - L * 2, 12);
+    g.fill();
+    g.fillStyle = c.color || '#7BE3B4';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(R - barW, y + 16, barW, 12, 6); else g.rect(R - barW, y + 16, barW, 12);
+    g.fill();
+    y += 86;
+  });
+
+  g.fillStyle = 'rgba(255,255,255,.45)'; g.font = font(600, 26);
+  g.fillText('من تطبيق مصاريفي — بياناتك على جهازك', R, H - 90);
+  g.textAlign = 'left';
+  g.fillText(location.host ? location.host + location.pathname : '', L, H - 90);
+  return cv;
+}
+
+function shareMonthImage() {
+  let cv;
+  try { cv = monthCanvas(month); } catch (e) { toast('تعذّر إنشاء الصورة'); return; }
+  cv.toBlob(async (blob) => {
+    if (!blob) { toast('تعذّر إنشاء الصورة'); return; }
+    const name = 'masareefy-' + month + '.png';
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'ملخص مصاريفي' }); return; } catch (e) { }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    toast('تم تنزيل صورة الملخص');
+  }, 'image/png');
 }
 
 /* ============================ التشغيل ============================ */
