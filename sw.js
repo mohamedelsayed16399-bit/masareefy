@@ -1,10 +1,11 @@
 /* مصاريفي — service worker */
-const CACHE = 'masareefy-v7';
+const CACHE = 'masareefy-v8';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './extras.js',
   './manifest.webmanifest',
   './icon.svg'
 ];
