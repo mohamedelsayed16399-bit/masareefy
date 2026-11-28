@@ -563,6 +563,9 @@ function renderHome() {
     ${installBannerHTML()}
     ${dailyAllowHTML(key) ? `<div class="section">${dailyAllowHTML(key)}</div>` : ''}
     ${dueFixedHTML() ? `<div class="section">${dueFixedHTML()}</div>` : ''}
+    ${weekCardHTML() ? `<div class="section">${weekCardHTML()}</div>` : ''}
+    ${goalsStripHTML() ? `<div class="section">${goalsStripHTML()}</div>` : ''}
+    ${recurringHTML() ? `<div class="section">${recurringHTML()}</div>` : ''}
     <div class="section">
       <div class="section-head"><h2>ملاحظات ذكية</h2>${insightsFor(key).length > 2 ? `<button class="link" data-act="all-insights">كل الملاحظات ←</button>` : '<span class="tiny muted">بتتحسب من بياناتك</span>'}</div>
       ${insightsFor(key).length ? `<div class="insights">${insightsFor(key).slice(0, 2).map(insightCardHTML).join('')}</div>` : `<div class="card pad small muted">سجّل عملياتك أول بأول، وهنا هتلاقي تحليل لمصاريفك ونصايح توفر.</div>`}
@@ -690,6 +693,7 @@ function renderTxSheet() {
       <input id="fAmount" data-autofocus type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(f.amount)}" aria-label="المبلغ بالجنيه">
       <span class="cur">ج.م</span>
     </div>
+    <div class="hint" id="amtHint" hidden></div>
     <div class="quick-amts" aria-label="مبالغ سريعة">
       ${[25, 50, 100, 200, 500].map(v => `<button data-act="quick-amt" data-v="${v}">${v}</button>`).join('')}
     </div>
@@ -725,12 +729,20 @@ function renderTxSheet() {
   const amt = $('#fAmount');
   if (amt) {
     amt.addEventListener('input', () => {
-      let v = amt.value.replace(/[^\d.]/g, '');
-      const parts = v.split('.');
-      if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
-      if (parts[1] && parts[1].length > 2) v = parts[0] + '.' + parts[1].slice(0, 2);
-      amt.value = v;
+      let v = amt.value.replace(/[^\d.+\-*/×xX÷ ]/g, '');
+      if (!/[+\-*/×xX÷]/.test(v)) {
+        const parts = v.split('.');
+        if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
+        if (parts[1] && parts[1].length > 2) v = parts[0] + '.' + parts[1].slice(0, 2);
+      }
+      if (amt.value !== v) amt.value = v;
       sheetForm.amount = v;
+      const hint = $('#amtHint');
+      if (hint) {
+        const calc = /[+\-*/×xX÷]/.test(v) ? evalAmount(v) : NaN;
+        hint.textContent = isFinite(calc) && calc > 0 ? '= ' + num(Math.round(calc * 100) / 100) + ' ج.م' : '';
+        hint.hidden = !hint.textContent;
+      }
     });
     amt.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveTxFromSheet(); } });
   }
@@ -747,10 +759,26 @@ function syncSheetFields() {
   const mt = $('#fMethod'); if (mt) f.method = mt.value;
 }
 
+function evalAmount(raw) {
+  const map = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
+  let str = String(raw == null ? '' : raw)
+    .replace(/[٠-٩]/g, (d) => map[d] || d)
+    .replace(/,/g, '.')
+    .replace(/[×xX]/g, '*')
+    .replace(/÷/g, '/');
+  if (!str.trim()) return NaN;
+  if (!/^[0-9.+\-*/() ]+$/.test(str)) return NaN;
+  try {
+    const v = Function('"use strict";return (' + str + ')')();
+    return typeof v === 'number' && isFinite(v) ? v : NaN;
+  } catch (e) { return NaN; }
+}
+
 function saveTxFromSheet() {
   syncSheetFields();
   const f = sheetForm;
-  const amount = round2(parseFloat(String(f.amount).replace(',', '.')));
+  let amount = round2(evalAmount(f.amount));
+  if (!isFinite(amount)) amount = round2(parseFloat(String(f.amount).replace(',', '.')));
   if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح أكبر من صفر'); const a = $('#fAmount'); if (a) a.focus(); return; }
   if (amount > 100000000) { toast('المبلغ كبير جدًا'); return; }
   if (!f.date || !/^\d{4}-\d{2}-\d{2}$/.test(f.date)) { toast('اختار تاريخ صحيح'); return; }
@@ -964,11 +992,12 @@ function openAddToGoal(id) {
     <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">إلغاء</button><button class="btn" data-act="save-goal-amt" data-id="${id}">إضافة</button></div>`);
 }
 
-function openFixedSheet() {
+function openFixedSheet(preset) {
+  const pre = preset || {};
   openSheet(`${sheetHeader('مصروف ثابت', 'هيتسجل كل شهر بضغطة')}
-    <div class="field"><label for="fxTitle">الاسم</label><input id="fxTitle" data-autofocus class="input" maxlength="40" placeholder="مثال: الإنترنت"></div>
-    <div class="field"><label for="fxAmount">المبلغ الشهري</label><input id="fxAmount" class="input" type="text" inputmode="decimal" placeholder="0"></div>
-    <div class="field"><label for="fxCat">البند</label><select id="fxCat" class="input">${EXPENSE_CATS.map(c => `<option value="${c.id}" ${c.id === 'bills' ? 'selected' : ''}>${ic(c.icon)} ${c.name}</option>`).join('')}</select></div>
+    <div class="field"><label for="fxTitle">الاسم</label><input id="fxTitle" data-autofocus class="input" maxlength="40" placeholder="مثال: الإنترنت" value="${esc(pre.title || '')}"></div>
+    <div class="field"><label for="fxAmount">المبلغ الشهري</label><input id="fxAmount" class="input" type="text" inputmode="decimal" placeholder="0" value="${pre.amount ? esc(String(pre.amount)) : ''}"></div>
+    <div class="field"><label for="fxCat">البند</label><select id="fxCat" class="input">${EXPENSE_CATS.map(c => `<option value="${c.id}" ${c.id === (pre.cat || 'bills') ? 'selected' : ''}>${ic(c.icon)} ${c.name}</option>`).join('')}</select></div>
     <div class="field"><label for="fxDay">يوم الاستحقاق في الشهر</label><input id="fxDay" class="input" type="number" inputmode="numeric" min="1" max="28" value="1"><div class="hint">هنفكرك تسجّله من أول اليوم ده كل شهر.</div></div>
     <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">إلغاء</button><button class="btn" data-act="save-fixed">حفظ</button></div>`);
 }
@@ -1445,6 +1474,7 @@ document.addEventListener('click', (e) => {
     case 'toggle-scope': txnFilter.all = !txnFilter.all; render(); break;
     case 'cat-drill': openCatDrill(el.dataset.cat); break;
     case 'day-drill': openDaySheet(Number(el.dataset.day)); break;
+    case 'fix-recurring': openFixedSheet({ title: el.dataset.note || '', amount: Number(el.dataset.amount) || 0, cat: el.dataset.cat }); break;
     case 'add-day': openTxSheet(null, el.dataset.day); break;
     case 'share-image': shareMonthImage(); break;
     case 'filter-cat': txnFilter.cat = v; render(); break;
@@ -1821,6 +1851,121 @@ function dueFixedHTML() {
         <button class="btn sm" data-act="record-fixed" data-id="${fx.id}">سجّل</button>
       </div>`).join('')}
     </div>
+  </div>`;
+}
+
+/* ============================ الأسبوع ============================ */
+function weekStart(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 1) % 7)); // السبت أول الأسبوع
+  return x;
+}
+function spendBetween(start, end) {
+  const a = ymd(start), b = ymd(end);
+  let sum = 0;
+  for (const t of state.tx) {
+    if (t.type !== 'expense') continue;
+    if (t.date >= a && t.date <= b) sum += Number(t.amount) || 0;
+  }
+  return sum;
+}
+function ymd(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function weekCardHTML() {
+  if (month !== monthKey()) return '';
+  const now = new Date();
+  const start = weekStart(now);
+  const end = new Date(start); end.setDate(start.getDate() + 6);
+  const cur = spendBetween(start, end);
+  const pStart = new Date(start); pStart.setDate(start.getDate() - 7);
+  const pEnd = new Date(start); pEnd.setDate(start.getDate() - 1);
+  const prev = spendBetween(pStart, pEnd);
+  const daysGone = Math.min(Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - start) / 86400000) + 1, 7);
+  const avg = cur / Math.max(daysGone, 1);
+  const diff = prev > 0 ? ((cur - prev) / prev) * 100 : null;
+  const bars = [];
+  const maxDay = Math.max(1, ...Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    return spendBetween(d, d);
+  }));
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const v = spendBetween(d, d);
+    const isFuture = d > now;
+    const h = v ? Math.max(Math.round((v / maxDay) * 46), 4) : 2;
+    bars.push(`<div class="wk-col"><div class="wk-bar ${isFuture ? 'fut' : ''}" style="height:${h}px" title="${dayLabel(ymd(d))}: ${money(v)}"></div><span>${DAYS_AR[d.getDay()][0]}</span></div>`);
+  }
+  return `<div class="section-head"><h2>أسبوعك</h2><span class="tiny muted">${DAYS_AR[start.getDay()]} ${start.getDate()} — ${DAYS_AR[end.getDay()]} ${end.getDate()}</span></div>
+  <div class="card pad wk">
+    <div class="row" style="justify-content:space-between;align-items:flex-end;gap:8px">
+      <div>
+        <div class="tiny muted">صرفت الأسبوع ده</div>
+        <div class="wk-v">${num(cur)} <span>ج.م</span></div>
+      </div>
+      ${cur === 0 ? '<span class="tiny muted">لسه ما صرفتش الأسبوع ده</span>'
+        : (diff === null || prev === 0 ? '<span class="tiny muted">أول أسبوع فيه بيانات</span>'
+        : `<span class="wk-badge ${diff > 0 ? 'bad' : 'good'}">${diff > 0 ? '▲' : '▼'} ${pct(Math.abs(diff))} عن الأسبوع اللي فات</span>`)}
+    </div>
+    <div class="wk-bars">${bars.join('')}</div>
+    <div class="tiny muted" style="margin-top:8px">متوسط ${num(Math.round(avg))} ج.م في اليوم · ${daysGone} من 7 أيام</div>
+  </div>`;
+}
+
+/* ============================ أهداف على الرئيسية ============================ */
+function goalsStripHTML() {
+  if (!state.goals.length) return '';
+  const list = state.goals.slice(0, 2);
+  return `<div class="section-head"><h2>أهدافك</h2><button class="link" data-act="go-budget">الكل ←</button></div>
+  <div class="goals-strip">
+    ${list.map(g => {
+      const p = g.target > 0 ? clamp((g.saved / g.target) * 100, 0, 100) : 0;
+      return `<div class="goal-mini">
+        <div class="row" style="justify-content:space-between;gap:6px"><b>${esc(g.title)}</b><span class="tiny muted">${pct(p)}</span></div>
+        <div class="progress" style="height:6px;margin:7px 0 6px"><i style="width:${p}%;background:${p >= 100 ? 'var(--ok)' : 'var(--brand)'}"></i></div>
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <span class="tiny muted">${num(g.saved)} من ${num(g.target)}</span>
+          ${p < 100 ? `<button class="btn sm soft" data-act="add-to-goal" data-id="${g.id}">أضف</button>` : '<span class="tiny tone-good" style="font-weight:700">وصلت!</span>'}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+/* ============================ مصاريف متكررة ============================ */
+function recurringCandidates() {
+  const months = [monthKey(), addMonths(monthKey(), -1), addMonths(monthKey(), -2)];
+  const map = {};
+  for (const t of state.tx) {
+    if (t.type !== 'expense' || t.fixedId) continue;
+    const k = monthOf(t.date);
+    if (!months.includes(k)) continue;
+    const amount = Math.round(Number(t.amount) || 0);
+    if (!amount) continue;
+    const key = t.cat + '|' + amount;
+    map[key] = map[key] || { cat: t.cat, amount, months: new Set(), note: t.note || '' };
+    map[key].months.add(k);
+    if (t.note) map[key].note = t.note;
+  }
+  return Object.values(map)
+    .filter(x => x.months.size >= 2)
+    .filter(x => !state.fixed.some(f => f.cat === x.cat && Math.abs((Number(f.amount) || 0) - x.amount) < 1))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 3);
+}
+function recurringHTML() {
+  const list = recurringCandidates();
+  if (!list.length) return '';
+  return `<div class="section-head"><h2>مصاريف بتتكرر</h2><span class="tiny muted">حوّلها لثابتة</span></div>
+  <div class="card pad">
+    ${list.map(x => {
+      const c = CAT[x.cat] || CAT.other;
+      return `<div class="rec-row">
+        <span class="avatar" style="background:${c.color}1A">${ic(c.icon)}</span>
+        <div class="grow"><b>${esc(x.note || c.name)}</b><div class="tiny muted">${money(x.amount)} · ${x.months.size} شهور</div></div>
+        <button class="btn sm soft" data-act="fix-recurring" data-cat="${x.cat}" data-amount="${x.amount}" data-note="${esc(x.note || c.name)}">خليها ثابتة</button>
+      </div>`;
+    }).join('')}
   </div>`;
 }
 
