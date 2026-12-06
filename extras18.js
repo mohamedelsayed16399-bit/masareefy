@@ -107,3 +107,24 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm); else arm();
   window.X28_TEST = { summary: summary };
 })();
+
+/* R46: أرقام الفلوس تبان كاملة — المحافظ 2×2، أهدافك بسطر كامل، و"ج.م" ميتفصلش عن الرقم */
+(function () {
+  if (window.__X31) return; window.__X31 = 1;
+  var css = [
+    '.goals-strip .goal-mini .row:last-child{flex-wrap:wrap!important;row-gap:6px}',
+    '.goals-strip .goal-mini .row:last-child>.tiny{flex:1 1 100%;white-space:normal!important;font-size:10px;line-height:1.4}',
+    '.goals-strip .goal-mini .row:last-child>.btn{min-height:44px}',
+    '[data-act="wallets"]>div.row:last-child{display:grid!important;grid-template-columns:1fr 1fr;gap:7px!important}',
+    '[data-act="wallets"]>div.row:last-child>span{min-width:0}',
+    '[data-act="wallets"]>div.row:last-child>span>b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '[data-act="wallets"]>div.row:last-child>span>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.insight b{white-space:nowrap}',
+    '@media (max-width:400px){',
+    '  .donut-wrap{flex-direction:column!important;align-items:stretch!important;gap:12px!important}',
+    '  .donut-wrap>.donut{margin:0 auto}',
+    '  .legend-row .nm{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.25}',
+    '}'
+  ].join('');
+  var s = document.createElement('style'); s.id = 'extras18-r46'; s.textContent = css; document.head.appendChild(s);
+})();
