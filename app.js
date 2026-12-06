@@ -1,6 +1,20 @@
 /* مصاريفي — تطبيق مصاريف وميزانية، يعمل بدون إنترنت */
 'use strict';
 
+/* muse-fix: safe storage wrapper — falls back to memory when localStorage is blocked */
+window.museLS = (function () {
+  var mem = {}, ls = null;
+  try { ls = window.localStorage; ls.setItem('__muse_t', '1'); ls.removeItem('__muse_t'); } catch (e) { ls = null; }
+  function keys() { try { return ls ? Object.keys(ls) : Object.keys(mem); } catch (e) { return Object.keys(mem); } }
+  return {
+    getItem: function (k) { try { var v = ls ? ls.getItem(k) : null; return v !== null && v !== undefined ? v : (k in mem ? mem[k] : null); } catch (e) { return k in mem ? mem[k] : null; } },
+    setItem: function (k, v) { mem[k] = String(v); try { if (ls) ls.setItem(k, v); } catch (e) {} },
+    removeItem: function (k) { delete mem[k]; try { if (ls) ls.removeItem(k); } catch (e) {} },
+    key: function (i) { var ks = keys(); return i < ks.length ? ks[i] : null; },
+    get length() { return keys().length; }
+  };
+})();
+
 /* ============================ ثوابت ============================ */
 const STORE_KEY = 'masareefy.v1';
 
@@ -171,7 +185,7 @@ let txnFilter = { q: '', type: 'all', cat: 'all', month: monthKey(), all: false 
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
+    const raw = museLS.getItem(STORE_KEY);
     if (!raw) return defaultState();
     const data = JSON.parse(raw);
     const base = defaultState();
@@ -185,13 +199,13 @@ function loadState() {
       monthIncome: data.monthIncome && typeof data.monthIncome === 'object' ? data.monthIncome : {}
     };
   } catch (e) {
-    console.error('load failed', e);
+    console.warn('load failed', e);
     return defaultState();
   }
 }
 let saveTimer = null;
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  try { museLS.setItem(STORE_KEY, JSON.stringify(state)); }
   catch (e) { toast('تعذّر الحفظ على الجهاز'); }
 }
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 150); }

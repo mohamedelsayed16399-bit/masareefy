@@ -927,7 +927,7 @@ let appBooted = false;
 
 function pinStoredRaw() {
   try {
-    const raw = localStorage.getItem('masareefy.v1');
+    const raw = museLS.getItem('masareefy.v1');
     if (!raw) return false;
     const d = JSON.parse(raw);
     return !!(d.settings && d.settings.pinHash);
@@ -982,7 +982,7 @@ function hidePinLock() {
 async function pinTryUnlock() {
   const err = document.getElementById('pinErr');
   try {
-    const raw = JSON.parse(localStorage.getItem('masareefy.v1') || '{}');
+    const raw = JSON.parse(museLS.getItem('masareefy.v1') || '{}');
     const h = await pinHash(pinEntry, raw.settings.pinSalt);
     if (h === raw.settings.pinHash) {
       pinUnlocked = true;

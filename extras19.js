@@ -17,7 +17,7 @@
 
   function readUndo() {
     try {
-      var raw = localStorage.getItem(UNDO_KEY);
+      var raw = museLS.getItem(UNDO_KEY);
       if (!raw) return null;
       var o = JSON.parse(raw);
       if (!o || !o.data || !Array.isArray(o.data.tx)) return null;
@@ -28,14 +28,14 @@
     try {
       var payload = JSON.stringify({ at: Date.now(), data: state });
       if (payload.length > MAX_UNDO) {
-        try { localStorage.removeItem(UNDO_KEY); } catch (e) {}
+        try { museLS.removeItem(UNDO_KEY); } catch (e) {}
         return false;
       }
-      localStorage.setItem(UNDO_KEY, payload);
+      museLS.setItem(UNDO_KEY, payload);
       return true;
     } catch (e) { return false; }
   }
-  function clearUndo() { try { localStorage.removeItem(UNDO_KEY); } catch (e) {} }
+  function clearUndo() { try { museLS.removeItem(UNDO_KEY); } catch (e) {} }
 
   /* خد لقطة من البيانات قبل أي استرجاع، عشان المستخدم يقدر يتراجع */
   try {

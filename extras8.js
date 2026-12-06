@@ -104,7 +104,7 @@ if (!document.getElementById('a11y22')) {
       *{animation-duration:.001ms !important;transition-duration:.001ms !important}
     }
     html[data-fs="lg"] .tiny, html[data-fs="xl"] .tiny { letter-spacing: 0; }
-    .icon-btn, .chip { min-height: 40px; }
+    .icon-btn, .chip { min-height: 44px; }
   `;
   document.head.appendChild(st);
 }
