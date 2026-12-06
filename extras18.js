@@ -42,3 +42,68 @@
   render = function () { _r(); tune(); };
   window.addEventListener('resize', function () { try { tune(); } catch (e) {} });
 })();
+
+/* R44: ملخص نتائج البحث في شاشة العمليات + زر مسح البحث */
+(function () {
+  if (window.__X28) return; window.__X28 = 1;
+  function fmt(n) { try { return num(n) + ' ج.م'; } catch (e) { return String(n); } }
+  function summary() {
+    try {
+      var box = document.querySelector('#view .search');
+      if (!box) return;
+      var inp = document.getElementById('txSearch');
+      var q = inp ? (inp.value || '').trim() : '';
+      var line = document.getElementById('xSearchSum');
+      if (!q) { if (line) line.remove(); return; }
+      var rows = Array.prototype.slice.call(document.querySelectorAll('#view [data-act="edit-tx"]'));
+      var exp = 0, inc = 0, n = 0;
+      rows.forEach(function (r) {
+        var t = state.tx.find(function (x) { return x.id === r.getAttribute('data-id'); });
+        if (!t) return;
+        n++;
+        if (t.type === 'expense') exp += t.amount; else inc += t.amount;
+      });
+      var txt = n ? ('نتائج البحث: ' + n + (n === 1 ? ' عملية' : ' عمليات') + ' · مصروف ' + fmt(exp) + (inc > 0 ? ' · دخل ' + fmt(inc) : '')) : 'مفيش نتائج للبحث ده';
+      if (!line) {
+        line = document.createElement('div');
+        line.id = 'xSearchSum';
+        line.className = 'tiny muted';
+        line.style.margin = '2px 2px 10px';
+        box.parentNode.insertBefore(line, box.nextSibling);
+      }
+      line.textContent = txt;
+      // زر مسح البحث عند عدم وجود نتائج
+      var clearBtn = document.getElementById('xClearSearch');
+      if (!n && !clearBtn) {
+        clearBtn = document.createElement('button');
+        clearBtn.id = 'xClearSearch';
+        clearBtn.className = 'btn soft';
+        clearBtn.setAttribute('data-act', 'x-clear-search');
+        clearBtn.style.marginTop = '10px';
+        clearBtn.style.minHeight = '44px';
+        clearBtn.textContent = 'امسح البحث';
+        line.parentNode.insertBefore(clearBtn, line.nextSibling);
+      } else if (n && clearBtn) { clearBtn.remove(); }
+    } catch (e) {}
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.id === 'txSearch') setTimeout(summary, 250);
+  }, true);
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act="x-clear-search"]') : null;
+    if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    var inp = document.getElementById('txSearch');
+    if (inp) { inp.value = ''; try { txnFilter.q = ''; } catch (err) {} inp.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (typeof render === 'function') render();
+  }, true);
+  function arm() {
+    var host = document.getElementById('view');
+    if (!host) { setTimeout(arm, 120); return; }
+    new MutationObserver(summary).observe(host, { childList: true });
+    summary();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm); else arm();
+  window.X28_TEST = { summary: summary };
+})();
