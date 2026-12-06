@@ -2,6 +2,8 @@
 (function () {
   if (window.__x18) return; window.__x18 = true;
   const css = [
+    ':root,[data-theme="light"]{--muted:#55665D;--danger:#C22B2E;--ok:#0C6F5B}',
+    '[data-theme="light"] .due-badge{color:#8A5200!important}',
     '.year-col{min-width:0!important;padding:0!important}',
     '.year-col>span{min-width:0!important;white-space:nowrap!important}',
     '[data-theme="dark"] .due-badge{color:var(--warn)!important}',
