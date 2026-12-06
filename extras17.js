@@ -72,6 +72,8 @@
       var q = (typeof txnFilter !== 'undefined' && txnFilter.q) ? String(txnFilter.q).trim() : '';
       var card = document.querySelector('#view .card .empty');
       if (!card || !q) return;
+      var solo0 = document.getElementById('xClearSearch');
+      if (solo0) solo0.style.display = 'none';
       if (card.getAttribute('data-q') === q) return;
       card.setAttribute('data-q', q);
       var h3 = card.querySelector('h3'), p = card.querySelector('p');
