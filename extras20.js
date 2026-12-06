@@ -340,3 +340,39 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(arm, 0); }); else setTimeout(arm, 0);
   window.X24_TEST = { inject: inject, refresh: refresh };
 })();
+
+/* R41: تراجع بعد تسجيل عملية جديدة (مش بس بعد الحذف) */
+(function () {
+  if (window.__X25) return; window.__X25 = 1;
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function yest() { var d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); }
+  var _save = saveTxFromSheet;
+  saveTxFromSheet = function () {
+    var f = sheetForm || {};
+    var editing = !!f.editing;
+    var prevLen = state.tx.length;
+    var prevIds = state.tx.map(function (t) { return t.id; });
+    _save.apply(this, arguments);
+    if (editing || state.tx.length <= prevLen) return;
+    var added = state.tx[state.tx.length - 1];
+    if (!added || prevIds.indexOf(added.id) > -1) return;
+    var amt = added.amount, dt = added.date, cid = added.id;
+    var dayLabel = dt === todayStr() ? '' : (dt === yest() ? ' · امبارح' : ' · ' + dt);
+    try {
+      toastAction('اتسجلت ' + num(amt) + ' ج.م' + dayLabel, 'تراجع', function () {
+        state.tx = state.tx.filter(function (t) { return t.id !== cid; });
+        save(); render();
+        var sh = document.querySelector('.sheet');
+        if ((!sh || sh.hidden) && typeof openTxSheet === 'function') { try { openTxSheet(null); } catch (e) {} }
+        var a = document.getElementById('fAmount');
+        if (a) {
+          a.value = String(amt);
+          try { sheetForm.amount = String(amt); sheetForm.date = dt; } catch (e) {}
+          try { a.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+        }
+        toast('اتشالت العملية — عدّل المبلغ واحفظ تاني');
+      });
+    } catch (e) {}
+  };
+  window.X25_TEST = { yest: yest };
+})();
