@@ -1193,12 +1193,16 @@ function renderReports() {
           const deltaHTML = delta === null
             ? '<span class="tiny muted">أول شهر</span>'
             : `<span class="tiny ${Math.abs(delta) < 3 ? 'muted' : (delta > 0 ? 'tone-bad' : 'tone-good')}">${delta > 0 ? '▲' : '▼'} ${pct(Math.abs(delta))} عن الشهر الماضي</span>`;
+          const lim = limitFor(id, month);
+          const budgetHTML = lim > 0
+            ? `<span class="tiny ${v > lim ? 'tone-bad' : 'muted'}"> · ${v > lim ? 'عدّيت حد' : 'من حد'} ${num(lim)} (${pct((v / lim) * 100)})</span>`
+            : '';
           return `<button class="cat-row cat-row-btn" data-act="cat-drill" data-cat="${id}">
             <span class="avatar" style="background:${c.color}1A">${ic(c.icon)}</span>
             <div class="body">
               <div class="l1"><span>${esc(c.name)}</span><span>${num(v)} ج.م</span></div>
               <div class="progress" style="height:6px"><i style="width:${clamp((v / totalExp) * 100, 2, 100)}%;background:${c.color}"></i></div>
-              <div class="l2"><span>${cnt} عملية · ${deltaHTML}</span><span>${pct((v / totalExp) * 100)}</span></div>
+              <div class="l2"><span>${cnt} عملية · ${deltaHTML}${budgetHTML}</span><span>${pct((v / totalExp) * 100)}</span></div>
             </div>
           </button>`;
         }).join('') : `<div class="empty" style="padding:14px 6px"><div class="art">${ic('chart','xl')}</div><h3>مفيش بيانات للشهر ده</h3><p>اختار شهر تاني أو سجّل عمليات جديدة.</p></div>`}
