@@ -263,3 +263,80 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm); else arm();
   window.X23_TEST = { inject: inject };
 })();
+
+/* R40: شرائح "النهاردة / امبارح / تاريخ تاني" في شاشة إضافة العملية */
+(function () {
+  if (window.__X24) return; window.__X24 = 1;
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function yesterday() { var d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); }
+  function methodName() {
+    var s = document.getElementById('fMethod');
+    if (s && s.options && s.selectedIndex >= 0) return s.options[s.selectedIndex].textContent.trim();
+    return '';
+  }
+  function refresh(dateStr) {
+    var inp0 = document.getElementById('fDate');
+    if (inp0 && inp0.value) dateStr = inp0.value;
+    try { if (window.sheetForm && sheetForm.date !== dateStr) sheetForm.date = dateStr; } catch (e) {}
+    var label = dateStr === todayStr() ? 'النهاردة' : (dateStr === yesterday() ? 'امبارح' : dateStr);
+    var meta = document.querySelector('.qc-meta');
+    if (meta && meta.firstElementChild) meta.firstElementChild.textContent = (methodName() || '') + ' · ' + label;
+    var sub = document.querySelector('.qa-sub');
+    if (sub) sub.textContent = (methodName() || '') + ' · ' + label;
+    document.querySelectorAll('.x-date-row .chip').forEach(function (c) {
+      var a = c.getAttribute('data-act');
+      var on = (a === 'x-date-today' && dateStr === todayStr()) || (a === 'x-date-yest' && dateStr === yesterday());
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function inject() {
+    try {
+      var meta = document.querySelector('.qc-meta');
+      if (!meta) return;
+      if (document.getElementById('xDateRow')) { refresh((window.sheetForm && sheetForm.date) || todayStr()); return; }
+      var row = document.createElement('div');
+      row.className = 'x-date-row';
+      row.id = 'xDateRow';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', 'تاريخ العملية');
+      row.innerHTML = '<button type="button" class="chip" data-act="x-date-today" aria-pressed="true">النهاردة</button>' +
+        '<button type="button" class="chip" data-act="x-date-yest" aria-pressed="false">امبارح</button>' +
+        '<button type="button" class="chip" data-act="x-date-more" aria-pressed="false">تاريخ تاني…</button>';
+      meta.parentNode.insertBefore(row, meta.nextSibling);
+      refresh((window.sheetForm && sheetForm.date) || todayStr());
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    if (act !== 'x-date-today' && act !== 'x-date-yest' && act !== 'x-date-more') return;
+    e.preventDefault(); e.stopPropagation();
+    if (act === 'x-date-more') {
+      var box = document.getElementById('qaAll');
+      if (box) box.hidden = false;
+      var dt = document.getElementById('fDate');
+      if (dt) { try { dt.scrollIntoView({ block: 'center', behavior: 'smooth' }); dt.focus({ preventScroll: true }); } catch (err) { dt.focus(); } }
+      return;
+    }
+    var d = act === 'x-date-yest' ? yesterday() : todayStr();
+    try { sheetForm.date = d; } catch (e) {}
+    var inp = document.getElementById('fDate');
+    if (inp) inp.value = d;
+    refresh(d);
+  }, true);
+  function arm() {
+    var _open = window.openSheet;
+    if (typeof _open === 'function' && !_open.__x24) {
+      window.openSheet = function (html, opts) {
+        var r = _open.apply(this, arguments);
+        inject();
+        return r;
+      };
+      window.openSheet.__x24 = 1;
+    }
+    inject();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(arm, 0); }); else setTimeout(arm, 0);
+  window.X24_TEST = { inject: inject, refresh: refresh };
+})();
