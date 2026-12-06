@@ -16,3 +16,44 @@
   st.textContent = CSS;
   document.head.appendChild(st);
 })();
+
+/* R43: إشعار "فيه نسخة جديدة" لما التطبيق يتحدث وهو مفتوح */
+(function () {
+  if (window.__X27) return; window.__X27 = 1;
+  if (!('serviceWorker' in navigator)) return;
+  var hadController = !!navigator.serviceWorker.controller;
+  var loadedAt = Date.now();
+  var changes = 0;
+  var shown = false;
+  function showUpdate() {
+    if (shown) return; shown = true;
+    var b = document.createElement('div');
+    b.className = 'undo-bar';
+    b.id = 'updateBar';
+    b.setAttribute('role', 'status');
+    var sp = document.createElement('span');
+    sp.textContent = 'فيه نسخة جديدة من مصاريفي';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'undo-act';
+    btn.textContent = 'تحديث';
+    btn.addEventListener('click', function () { try { location.reload(); } catch (e) {} });
+    b.appendChild(sp); b.appendChild(btn);
+    document.body.appendChild(b);
+    requestAnimationFrame(function () { b.classList.add('show'); });
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    changes++;
+    if (hadController || changes > 1 || Date.now() - loadedAt > 8000) showUpdate();
+  });
+  navigator.serviceWorker.getRegistration().then(function (reg) {
+    if (!reg) return;
+    if (reg.waiting && hadController) showUpdate();
+    reg.addEventListener('updatefound', function () {
+      var nw = reg.installing;
+      if (!nw) return;
+      nw.addEventListener('statechange', function () { if (nw.state === 'installed' && hadController) showUpdate(); });
+    });
+    try { reg.update(); } catch (e) {}
+  }).catch(function () {});
+})();
