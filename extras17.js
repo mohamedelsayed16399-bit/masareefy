@@ -147,3 +147,55 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm); else arm();
   window.X30_TEST = { emptyFix: emptyFix, injectDup: injectDup };
 })();
+
+
+/* R47: مقارنة مصروف الشهر بالشهر اللي فات في أعلى الرئيسية */
+(function () {
+  if (window.__X33) return; window.__X33 = 1;
+  function sumMonth(mk, maxDay) {
+    var s = 0;
+    try {
+      state.tx.forEach(function (t) {
+        if (t.type !== 'expense' || monthOf(t.date) !== mk) return;
+        var d = Number(String(t.date).slice(8, 10)) || 0;
+        if (maxDay && d > maxDay) return;
+        s += Number(t.amount) || 0;
+      });
+    } catch (e) {}
+    return s;
+  }
+  function paint() {
+    try {
+      if (typeof view === 'undefined' || view !== 'home') return;
+      var host = document.querySelector('#view .hero-balance');
+      if (!host) return;
+      var old = document.getElementById('xCmp');
+      var cur = monthKey();
+      if (typeof month !== 'undefined' && month !== cur) { if (old) old.remove(); return; }
+      var prev = addMonths(cur, -1);
+      var todayDay = new Date().getDate();
+      var a = sumMonth(cur, todayDay);
+      var b = sumMonth(prev, todayDay);
+      if (!(a > 0) || !(b > 0)) { if (old) old.remove(); return; }
+      var pct = Math.round(((a - b) / b) * 100);
+      if (Math.abs(pct) < 3) { if (old) old.remove(); return; }
+      if (!old) {
+        old = document.createElement('div');
+        old.id = 'xCmp';
+        old.style.cssText = 'margin-top:7px;font-size:12px;font-weight:800;letter-spacing:.1px';
+        host.appendChild(old);
+      }
+      var span = todayDay === 1 ? 'أول يوم' : (todayDay === 2 ? 'أول يومين' : 'أول ' + todayDay + ' أيام');
+      old.textContent = (pct < 0 ? '▼ أقل بـ ' : '▲ أكثر بـ ') + Math.abs(pct) + '% من ' + span + ' في ' + monthLabel(prev);
+      old.style.color = pct < 0 ? '#9FE9C6' : '#FFD79A';
+    } catch (e) {}
+  }
+  function arm() {
+    var host = document.getElementById('view');
+    if (!host) { setTimeout(arm, 150); return; }
+    new MutationObserver(paint).observe(host, { childList: true });
+    paint();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm); else arm();
+  window.X33_TEST = { paint: paint };
+})();
