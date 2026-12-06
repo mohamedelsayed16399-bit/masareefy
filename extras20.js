@@ -105,3 +105,121 @@
 
   window.X20_TEST = { delFixed: delFixed, delGoal: delGoal, delUpcoming: delUpcoming };
 })();
+/* مصاريفي — وحدات إضافية 21: تراجع بعد الحذف في الديون والأقساط والتحويلات والبنود والصور */
+(function () {
+  if (window.__x21) return; window.__x21 = true;
+
+  function byId(list, id) {
+    if (!Array.isArray(list)) return null;
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
+    return null;
+  }
+  function undoBar(msg, fn) {
+    try { toastAction(msg, 'تراجع', fn); } catch (e) { try { toast(msg); } catch (e2) {} }
+  }
+  function reopen(fn) { try { if (typeof fn === 'function') fn(); } catch (e) {} }
+
+  function delDebt(id) {
+    var list = debtsList();
+    var d = byId(list, id);
+    if (!d) return;
+    state.debts = list.filter(function (x) { return x.id !== id; });
+    save(); render(); reopen(window.openDebtsSheet);
+    undoBar('اتحذف الدين' + (d.person ? ' (' + d.person + ')' : ''), function () {
+      state.debts = debtsList().concat([d]);
+      save(); render(); reopen(window.openDebtsSheet);
+      toast('رجع الدين');
+    });
+  }
+
+  function delPlan(id) {
+    var list = plansList();
+    var p = byId(list, id);
+    if (!p) return;
+    state.installments = list.filter(function (x) { return x.id !== id; });
+    save(); render(); reopen(window.openPlansSheet);
+    undoBar('اتحذف القسط' + (p.title ? ' (' + p.title + ')' : ''), function () {
+      state.installments = plansList().concat([p]);
+      save(); render(); reopen(window.openPlansSheet);
+      toast('رجع القسط');
+    });
+  }
+
+  function delTransfer(id) {
+    var list = transfersList();
+    var tr = byId(list, id);
+    if (!tr) return;
+    state.transfers = list.filter(function (x) { return x.id !== id; });
+    save(); render(); reopen(window.openWalletsSheet);
+    undoBar('اتحذف التحويل', function () {
+      state.transfers = transfersList().concat([tr]);
+      save(); render(); reopen(window.openWalletsSheet);
+      toast('رجع التحويل');
+    });
+  }
+
+  function delCat(id) {
+    var c = (typeof CAT !== 'undefined') ? CAT[id] : null;
+    if (!c || !c.custom) return;
+    var movedIds = state.tx.filter(function (t) { return t.cat === id; }).map(function (t) { return t.id; });
+    var savedBudget = (state.budgets && state.budgets[id] !== undefined) ? state.budgets[id] : undefined;
+    var savedEntry = byId(customCats(), id);
+
+    state.tx.forEach(function (t) { if (t.cat === id) t.cat = 'other'; });
+    state.customCats = customCats().filter(function (x) { return x.id !== id; });
+    if (state.budgets) delete state.budgets[id];
+    delete CAT[id];
+    if (typeof EXPENSE_CATS !== 'undefined') {
+      var i = EXPENSE_CATS.findIndex(function (x) { return x.id === id; });
+      if (i >= 0) EXPENSE_CATS.splice(i, 1);
+    }
+    save(); render(); reopen(window.openCatsSheet);
+    undoBar('اتحذف البند' + (movedIds.length ? ' ونُقلت ' + movedIds.length + ' عملية لأخرى' : ''), function () {
+      if (!CAT[id]) { CAT[id] = c; if (typeof EXPENSE_CATS !== 'undefined') EXPENSE_CATS.push(c); }
+      if (savedEntry && !byId(customCats(), id)) customCats().push(savedEntry);
+      if (savedBudget !== undefined && state.budgets) state.budgets[id] = savedBudget;
+      state.tx.forEach(function (t) { if (movedIds.indexOf(t.id) >= 0) t.cat = id; });
+      save(); render(); reopen(window.openCatsSheet);
+      toast('رجع البند وعملياته');
+    });
+  }
+
+  function stClean(which) {
+    var ph = stPhotoStats();
+    if (!ph.count) { toast('مفيش صور تتمسح'); return; }
+    var cutoff = Date.now() - 90 * 86400000;
+    var list = which === 'old'
+      ? state.tx.filter(function (t) { return t.receipt && (Number(t.createdAt) || Date.parse(t.date) || 0) < cutoff; })
+      : state.tx.filter(function (t) { return t.receipt; });
+    if (!list.length) { toast(which === 'old' ? 'مفيش صور أقدم من ٣ شهور' : 'مفيش صور تتمسح'); return; }
+    var saved = list.map(function (t) { return { id: t.id, receipt: t.receipt }; });
+    var freed = 0;
+    list.forEach(function (t) { try { freed += stBytes(String(t.receipt)); } catch (e) {} });
+    list.forEach(function (t) { delete t.receipt; });
+    save(); render(); reopen(window.openStorageSheet);
+    var label = list.length + ' صورة';
+    try { label += ' (' + stSizeLabel(freed) + ')'; } catch (e) {}
+    undoBar('اتمسحت ' + label, function () {
+      saved.forEach(function (s) {
+        for (var i = 0; i < state.tx.length; i++) if (state.tx[i].id === s.id) { state.tx[i].receipt = s.receipt; break; }
+      });
+      save(); render(); reopen(window.openStorageSheet);
+      toast('رجعت الصور');
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el) return;
+    var a = el.dataset.act;
+    var stop = function () { e.stopImmediatePropagation(); e.preventDefault(); };
+    if (a === 'del-debt') { stop(); delDebt(el.dataset.id); }
+    else if (a === 'del-plan') { stop(); delPlan(el.dataset.id); }
+    else if (a === 'del-transfer') { stop(); delTransfer(el.dataset.id); }
+    else if (a === 'del-cat') { stop(); delCat(el.dataset.id); }
+    else if (a === 'st-clean-old') { stop(); stClean('old'); }
+    else if (a === 'st-clean-all') { stop(); stClean('all'); }
+  }, true);
+
+  window.X21_TEST = { delDebt: delDebt, delPlan: delPlan, delTransfer: delTransfer, delCat: delCat, stClean: stClean };
+})();
