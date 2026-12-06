@@ -125,3 +125,68 @@
 
   window.X19_TEST = { read: readUndo, write: writeUndo, clear: clearUndo, undo: doUndo };
 })();
+
+/* R42: حالة "لسه مفيش مخصص" في شاشة الميزانية + تراجع بعد تعديل عملية */
+(function () {
+  if (window.__X26) return; window.__X26 = 1;
+
+  /* 1) الميزانية: بدل "تجاوزت بـ 1,324" لما المخصص = 0 */
+  function fixBudgetCard() {
+    try {
+      var card = document.querySelector('#view .budget-total');
+      if (!card) return;
+      var total = budgetTotalFor(month);
+      if (total > 0) return;
+      if (card.getAttribute('data-x26') === '1') return;
+      var byCat = spendByCat(month);
+      var spent = 0;
+      for (var k in byCat) if (Object.prototype.hasOwnProperty.call(byCat, k)) spent += byCat[k];
+      card.setAttribute('data-x26', '1');
+      card.innerHTML = '<div class="top"><span class="small muted">المخصص للصرف</span><b>0 ج.م</b></div>' +
+        '<div class="tiny muted" style="margin-top:8px;line-height:1.5">لسه محددتش مخصص لشهر ' + esc(monthLabel(month)) + '.' +
+        (spent > 0 ? ' صرفت ' + money(spent) + ' من غير مخصص.' : '') +
+        ' حدد مبالغ البنود عشان تعرف فاضل لك كام.</div>' +
+        '<button class="btn soft" data-act="x26-go-limits" style="margin-top:10px;min-height:44px">حدد مبالغ البنود</button>';
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act="x26-go-limits"]') : null;
+    if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    var head = Array.from(document.querySelectorAll('#view .section-head h2')).find(function (h) { return h.textContent.indexOf('حدود البنود') > -1; });
+    if (head) { try { head.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (err) { head.scrollIntoView(); } }
+  }, true);
+  function armObs() {
+    var host = document.getElementById('view');
+    if (!host) { setTimeout(armObs, 120); return; }
+    new MutationObserver(fixBudgetCard).observe(host, { childList: true });
+    fixBudgetCard();
+  }
+
+  /* 2) تراجع بعد تعديل عملية موجودة */
+  var _save = saveTxFromSheet;
+  saveTxFromSheet = function () {
+    var f = sheetForm || {};
+    var editing = !!f.editing;
+    var snapshot = null;
+    if (editing) {
+      var cur = state.tx.find(function (t) { return t.id === f.id; });
+      if (cur) snapshot = JSON.parse(JSON.stringify(cur));
+    }
+    _save.apply(this, arguments);
+    if (!editing || !snapshot) return;
+    var after = state.tx.find(function (t) { return t.id === snapshot.id; });
+    if (!after) return;
+    if (after.amount === snapshot.amount && after.cat === snapshot.cat && after.date === snapshot.date && after.note === snapshot.note) return;
+    try {
+      toastAction('اتعدلت العملية (' + num(after.amount) + ' ج.م)', 'تراجع', function () {
+        state.tx = state.tx.map(function (t) { return t.id === snapshot.id ? snapshot : t; });
+        save(); render();
+        toast('رجعت القيمة القديمة');
+      });
+    } catch (e) {}
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', armObs); else armObs();
+  window.X26_TEST = { fixBudgetCard: fixBudgetCard };
+})();
