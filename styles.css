@@ -454,3 +454,18 @@ textarea.input{min-height:70px;resize:vertical}
   .section{break-inside:avoid}
   a[href]:after{content:''}
 }
+
+/* R38: 44px tap targets (مساحة لمس مريحة) */
+.month-nav button{width:44px;height:44px;border-radius:12px}
+.month-nav button svg{width:17px;height:17px}
+.icon-btn{width:44px;height:44px}
+.icon-btn svg{width:20px;height:20px}
+button.link,.section-head .link{min-height:44px;min-width:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px}
+[data-act^="del-"]{min-height:44px;min-width:44px}
+.link.tiny{font-size:12px}
+
+.btn.sm,.chip{min-height:44px !important}
+
+/* R38: شريط "ارجع للشهر الحالي" */
+.old-month{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:11px 14px;border-radius:16px;background:var(--brand-soft);color:var(--brand-deep);border:1px solid #CFE7DF;font-size:13px;font-weight:700;text-align:start;cursor:pointer}
+.old-month .om-go{color:var(--brand);font-weight:800;white-space:nowrap}
