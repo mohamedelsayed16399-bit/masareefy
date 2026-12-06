@@ -11,7 +11,17 @@
 
   /* ------------------------------ ستايل ------------------------------ */
   const CSS = `
-  .qc-row{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+  .qc-row{display:flex;gap:6px;flex-wrap:nowrap;margin:0 0 12px;overflow-x:auto;overflow-y:hidden;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .qc-row::-webkit-scrollbar{display:none}
+  .qc-row .qc-chip{flex:0 0 auto}
+  /* صورة الفاتورة: سطر صغير بدل بلوك كبير فوق زرار الحفظ */
+  #rcptField{margin:2px 0 6px}
+  #rcptField label{font-size:11px;margin-bottom:4px}
+  #rcptField .btn.soft{width:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-size:12px;font-weight:700}
+  #rcptField .btn.soft svg{width:14px;height:14px}
+  #rcptField .tiny.muted{display:none}
+  #rcptField img{width:44px;height:44px}
   .qc-chip{display:inline-flex;align-items:center;gap:5px;background:var(--card-2);border:1.5px solid var(--line);
     border-radius:12px;padding:7px 10px;font-size:12px;font-weight:700;color:var(--ink-2);line-height:1.1}
   .qc-chip svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -392,7 +402,7 @@
           const notifyOn = ('Notification' in window) && Notification.permission === 'granted' && state.settings.notifyFixed !== 'off';
           const extra = autoBackupRowHTML()
             + (window.showSaveFilePicker ? `<button class="setting" data-act="qa-pick-file"><span class="ic">${ic('file')}</span><span class="tx"><span class="t1">ملف ثابت للنسخة</span><span class="t2">اختار ملف مرة واحدة والتطبيق يحدّثه لوحده</span></span><span class="arrow">←</span></button>` : '')
-            + `<button class="setting" data-act="qa-notify"><span class="ic">${ic('calendar')}</span><span class="tx"><span class="t1">تنبيه المصاريف الثابتة</span><span class="t2">${notifyOn ? 'شغال — إشعار يوم الاستحقاق' : 'شغّله عشان يوصلك إشعار يوم الاستحقاق'}</span></span><span class="arrow">${notifyOn ? '✓' : '←'}</span></button>`;
+            + `<button class="setting" data-act="qa-notify"><span class="ic">${ic('calendar')}</span><span class="tx"><span class="t1">تنبيه المصاريف الثابتة</span><span class="t2">${notifyOn ? 'شغال — بيظهر لما تفتح التطبيق يوم الاستحقاق (مش والتطبيق مقفول)' : 'شغّله — الإشعار بيظهر لما تفتح التطبيق يوم الاستحقاق، مش والتطبيق مقفول'}</span></span><span class="arrow">${notifyOn ? '✓' : '←'}</span></button>`;
           card.insertAdjacentHTML('beforeend', extra);
         }
       } else if (view === 'home') {
