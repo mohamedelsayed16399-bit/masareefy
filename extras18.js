@@ -128,3 +128,13 @@
   ].join('');
   var s = document.createElement('style'); s.id = 'extras18-r46'; s.textContent = css; document.head.appendChild(s);
 })();
+
+/* R47: أزرار الميزانية في سطر واحد + عنوان صف الإعدادات ميتقصّش */
+(function () {
+  if (window.__X32) return; window.__X32 = 1;
+  var css = [
+    '#view [data-act="smart-budget"],#view [data-act="edit-budget"]{white-space:nowrap!important;font-size:12.5px!important;padding:0 10px!important;min-height:44px!important;gap:6px!important}',
+    '#view .setting .t1{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.3}'
+  ].join('');
+  var s = document.createElement('style'); s.id = 'extras18-r47'; s.textContent = css; document.head.appendChild(s);
+})();
