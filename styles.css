@@ -473,3 +473,7 @@ button.link,.section-head .link{min-height:44px;min-width:44px;padding:0 10px;di
 /* R39: خلي آخر عناصر الشيت تبان فوق شريط الحفظ */
 .sheet > div:has(#fAmount){padding-bottom:84px}
 .sheet .sheet-actions{background:var(--card)}
+
+/* R40: شرائح تاريخ سريعة في شاشة الإضافة */
+.x-date-row{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 10px}
+.x-date-row .chip{min-height:44px}
