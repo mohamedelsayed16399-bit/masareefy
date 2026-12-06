@@ -57,3 +57,91 @@
     try { reg.update(); } catch (e) {}
   }).catch(function () {});
 })();
+
+/* R45: حالة "مفيش نتائج" أوضح + تكرار أي عملية من شاشة التعديل */
+(function () {
+  if (window.__X30) return; window.__X30 = 1;
+  var css = '#xDupTx{width:100%;min-height:44px;margin:16px 0 0;display:flex;align-items:center;justify-content:center;gap:8px}' +
+            '#view .empty .btn[data-act="x-clear-search"]{min-height:44px}';
+  var st = document.createElement('style'); st.id = 'extras17-r45'; st.textContent = css; document.head.appendChild(st);
+
+  /* 1) شاشة العمليات: لما البحث ميفلترش حاجة، الزرار الأساسي يبقى "امسح البحث" */
+  function emptyFix() {
+    try {
+      if (typeof view === 'undefined' || view !== 'txns') return;
+      var q = (typeof txnFilter !== 'undefined' && txnFilter.q) ? String(txnFilter.q).trim() : '';
+      var card = document.querySelector('#view .card .empty');
+      if (!card || !q) return;
+      if (card.getAttribute('data-q') === q) return;
+      card.setAttribute('data-q', q);
+      var h3 = card.querySelector('h3'), p = card.querySelector('p');
+      var addBtn = card.querySelector('[data-act="add"]');
+      if (h3) h3.textContent = 'مفيش نتائج للبحث';
+      if (p) p.textContent = 'مفيش عملية فيها "' + q + '". جرّب كلمة تانية أو امسح البحث.';
+      if (addBtn && !card.querySelector('[data-act="x-clear-search"]')) {
+        var clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'btn';
+        clr.setAttribute('data-act', 'x-clear-search');
+        clr.style.minHeight = '44px';
+        clr.textContent = 'امسح البحث';
+        addBtn.parentNode.insertBefore(clr, addBtn);
+        addBtn.className = 'btn soft';
+        addBtn.style.marginTop = '10px';
+        addBtn.textContent = '+ إضافة عملية';
+      }
+      var solo = document.getElementById('xClearSearch');
+      if (solo) solo.style.display = 'none';
+    } catch (e) {}
+  }
+
+  /* 2) شاشة تعديل عملية: زرار "كرّرها" يفتح عملية جديدة بنفس البيانات وتاريخ النهاردة */
+  function curTx() {
+    try {
+      if (typeof sheetForm === 'undefined' || !sheetForm || !sheetForm.editing || !sheetForm.id) return null;
+      return state.tx.find(function (t) { return t.id === sheetForm.id; }) || null;
+    } catch (e) { return null; }
+  }
+  function injectDup() {
+    try {
+      var body = document.getElementById('sheetBody');
+      if (!body) return;
+      var acts = body.querySelector('.sheet-actions');
+      var existing = document.getElementById('xDupTx');
+      if (!acts) { if (existing) existing.remove(); return; }
+      if (!curTx()) { if (existing) existing.remove(); return; }
+      if (existing) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.id = 'xDupTx'; b.className = 'btn soft';
+      b.setAttribute('data-act', 'x-dup-tx');
+      b.textContent = 'كرّرها كعملية جديدة';
+      acts.parentNode.insertBefore(b, acts);
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act="x-dup-tx"]') : null;
+    if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    var t = curTx(); if (!t) return;
+    try {
+      sheetForm = {
+        editing: false, id: null, type: t.type, cat: t.cat,
+        date: (typeof defaultDateForMonth === 'function' ? defaultDateForMonth() : t.date),
+        amount: String(t.amount), note: t.note || '', method: t.method || 'cash'
+      };
+      renderTxSheet();
+      if (typeof toast === 'function') toast('نسخة جديدة جاهزة — عدّل اللي تحبه واحفظ');
+    } catch (err) {}
+  }, true);
+
+  function arm() {
+    var host = document.getElementById('view');
+    var body = document.getElementById('sheetBody');
+    if (!host || !body) { setTimeout(arm, 150); return; }
+    new MutationObserver(emptyFix).observe(host, { childList: true, subtree: true });
+    new MutationObserver(injectDup).observe(body, { childList: true });
+    emptyFix(); injectDup();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm); else arm();
+  window.X30_TEST = { emptyFix: emptyFix, injectDup: injectDup };
+})();
