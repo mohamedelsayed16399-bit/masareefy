@@ -223,3 +223,43 @@
 
   window.X21_TEST = { delDebt: delDebt, delPlan: delPlan, delTransfer: delTransfer, delCat: delCat, stClean: stClean };
 })();
+
+
+/* R38: شريط "ارجع للشهر الحالي" لما تكون بتتفرج على شهر قديم */
+(function () {
+  if (window.__X23) return; window.__X23 = 1;
+  function inject() {
+    try {
+      if (typeof month === 'undefined' || typeof monthKey !== 'function') return;
+      var page = document.querySelector('#view main.page');
+      var nav = document.querySelector('#view .month-nav');
+      if (!page || !nav) return;
+      var bar = document.getElementById('oldMonthBar');
+      if (month >= monthKey()) { if (bar) bar.remove(); return; }
+      if (bar) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'section';
+      wrap.id = 'oldMonthBar';
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'old-month';
+      b.setAttribute('aria-label', 'ارجع للشهر الحالي');
+      b.innerHTML = '<span>بتتفرج على شهر قديم</span><span class="om-go">ارجع للشهر الحالي ←</span>';
+      b.addEventListener('click', function () {
+        month = monthKey();
+        if (typeof txnFilter === 'object' && txnFilter) txnFilter.month = monthKey();
+        if (typeof render === 'function') render();
+      });
+      wrap.appendChild(b);
+      page.insertBefore(wrap, page.firstChild);
+    } catch (e) {}
+  }
+  function arm() {
+    var host = document.getElementById('view');
+    if (!host) { setTimeout(arm, 120); return; }
+    new MutationObserver(inject).observe(host, { childList: true, subtree: false });
+    inject();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm); else arm();
+  window.X23_TEST = { inject: inject };
+})();
