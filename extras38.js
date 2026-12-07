@@ -149,7 +149,7 @@ function x38Plural() {
     /* «1 بند بحد» → «بند واحد بحد» */
     fixed = fixed.replace(/^(\d+)\s+بند\s+بحد$/, function (_, n) {
       const v = Number(n);
-      const w = v === 1 ? 'بند واحد بحد' : (v === 2 ? 'بندين بحد' : (v <= 10 ? v + ' بنود بحد' : v + ' بند بحد'));
+      const w = v === 0 ? 'مفيش بنود بحد' : (v === 1 ? 'بند واحد بحد' : (v === 2 ? 'بندين بحد' : (v <= 10 ? v + ' بنود بحد' : v + ' بند بحد')));
       return w;
     });
     if (fixed !== t) { el.dataset.x38p = '1'; el.textContent = fixed; }
