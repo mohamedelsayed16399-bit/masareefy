@@ -121,13 +121,14 @@
       openSheet(sheetHeader('ملخص الشهر', 'انسخ النص ده يدوي') +
         '<textarea id="x54ta" class="input" rows="12" style="height:auto;min-height:220px;line-height:1.7;text-align:right" readonly></textarea>' +
         '<div id="x68hint" class="tiny" style="margin-top:6px;color:var(--accent,#0a7)" hidden>النص أطول من الصندوق: مرّر لتحت تشوف باقيه.</div>' +
+        '<a class="btn" id="x69wa" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:8px;text-decoration:none" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">ابعته على واتساب</a>' +
         '<button class="btn ghost" id="x68sel" style="width:100%;min-height:44px;margin-top:8px">تحديد النص كله</button>' +
         '<div class="tiny muted" style="margin-top:8px">بعد التحديد اضغط «نسخ».</div>',
         { onOpen: function (sheet) {
             var ta = sheet.querySelector('#x54ta');
             if (!ta) return;
             ta.value = txt;
-            ta.style.boxShadow = 'inset 0 -14px 10px -12px rgba(0,0,0,.35)';
+            ta.style.boxShadow = 'inset 0 -22px 14px -14px rgba(0,0,0,.6)';
             var sb = sheet.querySelector('#x68sel');
             if (sb) sb.addEventListener('click', function () { try { ta.focus(); ta.setSelectionRange(0, ta.value.length); } catch (e) { } });
             var hint = sheet.querySelector('#x68hint');
