@@ -63,7 +63,7 @@
         n++;
         if (t.type === 'expense') exp += t.amount; else inc += t.amount;
       });
-      var txt = n ? ('نتائج البحث: ' + n + (n === 1 ? ' عملية' : ' عمليات') + ' · مصروف ' + fmt(exp) + (inc > 0 ? ' · دخل ' + fmt(inc) : '')) : 'مفيش نتائج للبحث ده';
+      var txt = n ? ('نتائج البحث: ' + pl(n, 'عملية', 'عمليتين', 'عمليات', 'عملية') + ' · مصروف ' + fmt(exp) + (inc > 0 ? ' · دخل ' + fmt(inc) : '')) : 'مفيش نتائج للبحث ده';
       if (!line) {
         line = document.createElement('div');
         line.id = 'xSearchSum';
