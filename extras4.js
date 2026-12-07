@@ -43,7 +43,7 @@ function pmSectionHTML() {
           <div class="body">
             <div class="l1"><span>${esc(meta.name)}</span><span>${num(a)} · ${share}٪</span></div>
             <div class="progress"><i style="width:${w}%;background:${meta.color}"></i></div>
-            <div class="l2"><span class="${b === 0 ? 'muted' : (d > 0 ? 'tone-bad' : (d < 0 ? 'tone-good' : ''))}">${dTxt}</span><span>${cur[m].count} عملية</span></div>
+            <div class="l2"><span class="${b === 0 ? 'muted' : (d > 0 ? 'tone-bad' : (d < 0 ? 'tone-good' : ''))}">${dTxt}</span><span>${pl(cur[m].count, 'عملية', 'عمليتين', 'عمليات', 'عملية')}</span></div>
           </div>
         </div>`;
       }).join('')}
