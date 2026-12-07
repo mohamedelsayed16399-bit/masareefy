@@ -118,6 +118,14 @@ function num(n) {
   return Math.abs(v) >= 1000 ? nf0.format(v) : nf2.format(v);
 }
 function money(n) { return num(n) + ' ج.م'; }
+/* جمع عربي مظبوط: 1 مفرد، 2 مثنى، 3–10 جمع، 11+ مفرد */
+function pl(n, one, two, few, many) {
+  const v = Math.abs(Math.round(Number(n) || 0));
+  if (v === 1) return one;
+  if (v === 2) return two;
+  if (v >= 3 && v <= 10) return v + ' ' + few;
+  return v + ' ' + many;
+}
 function pct(n) { return Math.round(Number(n) || 0) + '٪'; }
 function shortMoney(n) {
   const v = Math.abs(Number(n) || 0);
@@ -343,7 +351,7 @@ function heroHTML() {
   const isCur = month === monthKey();
   const sub = hasIncome
     ? (remaining >= 0
-        ? `صرفت ${pct(usedPct)} من دخل الشهر · ${isCur ? 'باقي ' + (daysInMonth(month) - daysElapsed(month)) + ' يوم' : 'شهر منتهي'}`
+        ? `صرفت ${pct(usedPct)} من دخل الشهر · ${isCur ? 'باقي ' + pl(daysInMonth(month) - daysElapsed(month), 'يوم', 'يومين', 'أيام', 'يوم') : 'شهر منتهي'}`
         : `تجاوزت دخلك بـ ${money(Math.abs(remaining))}`)
     : (t.exp > 0 ? 'حدّد دخلك الشهر ده عشان تعرف المتبقي' : 'ابدأ بتسجيل أول مصروف أو دخل');
   return `
@@ -445,7 +453,7 @@ function insightsFor(key) {
   if (elapsed >= 5 && t.exp > 0) {
     const spendDays = new Set(txOfMonth(key, 'expense').map(x => x.date)).size;
     const free = elapsed - spendDays;
-    if (free > 0) out.push({ tone: 'good', icon: 'leaf', title: free + ' يوم من غير صرف', text: `من أصل ${elapsed} يوم عدّوا. استمر كده وهتوفر أكتر.` });
+    if (free > 0) out.push({ tone: 'good', icon: 'leaf', title: pl(free, 'يوم من غير صرف', 'يومين من غير صرف', 'أيام من غير صرف', 'يوم من غير صرف'), text: `من أصل ${elapsed} يوم عدّوا. استمر كده وهتوفر أكتر.` });
   }
   // أكبر عملية
   const big = txOfMonth(key, 'expense').sort((a, b) => b.amount - a.amount)[0];
@@ -595,7 +603,7 @@ function dailyAllowHTML(key) {
     <div class="progress" style="margin-top:10px"><i class="${cls}" style="width:${p}%"></i></div>
     <div class="row" style="justify-content:space-between;margin-top:7px">
       <span class="tiny muted">صرفت النهاردة ${money(todaySpent)}</span>
-      <span class="tiny ${todaySpent > perDay ? 'tone-bad' : 'muted'}">${daysLeft > 0 ? 'فاضل ' + daysLeft + ' يوم' : 'آخر يوم في الشهر'}</span>
+      <span class="tiny ${todaySpent > perDay ? 'tone-bad' : 'muted'}">${daysLeft > 0 ? 'فاضل ' + pl(daysLeft, 'يوم', 'يومين', 'أيام', 'يوم') : 'آخر يوم في الشهر'}</span>
     </div>
     <div class="tiny muted" style="margin-top:6px">محسوب على ${total > 0 ? 'ميزانيتك' : 'دخلك'} المتبقي (${money(left)})</div>
     ${Math.abs(carrySum) >= 0.01 ? `<div class="tiny muted" style="margin-top:4px">${carrySum > 0 ? 'منها ' + money(carrySum) + ' مرحّل من الشهر اللي فات' : 'مخصوم منها ' + money(Math.abs(carrySum)) + ' تجاوز الشهر اللي فات'}</div>` : ''}
@@ -673,8 +681,8 @@ function renderTxns() {
       <button class="chip" data-act="toggle-scope" aria-pressed="${txnFilter.all}">كل الشهور</button>
     </div>
     <div class="stat-grid" style="margin-bottom:14px">
-      <div class="stat"><div class="k">مصروف الفترة</div><div class="v tone-bad">${num(exp)}</div><div class="d">${list.filter(t => t.type === 'expense').length} عملية</div></div>
-      <div class="stat"><div class="k">دخل الفترة</div><div class="v tone-good">${num(inc)}</div><div class="d">${list.filter(t => t.type === 'income').length} عملية</div></div>
+      <div class="stat"><div class="k">مصروف الفترة</div><div class="v tone-bad">${num(exp)}</div><div class="d">${pl(list.filter(t => t.type === 'expense').length, 'عملية', 'عمليتين', 'عمليات', 'عملية')}</div></div>
+      <div class="stat"><div class="k">دخل الفترة</div><div class="v tone-good">${num(inc)}</div><div class="d">${pl(list.filter(t => t.type === 'income').length, 'عملية', 'عمليتين', 'عمليات', 'عملية')}</div></div>
     </div>
     ${days.length ? days.map(d => `
       <div class="tx-day">
@@ -930,7 +938,7 @@ function renderBudget() {
         ? `<button class="card pad" data-act="toggle-rollover" style="display:block;width:100%;text-align:right;margin-bottom:14px;cursor:pointer"><div class="row" style="gap:10px;align-items:flex-start"><span style="color:var(--brand)">${ic('trendUp')}</span><div class="grow"><b class="small">فاضل من الشهر اللي فات ${money(carryRawPos(month))}</b><div class="tiny muted" style="margin-top:3px">فعّل ترحيل الفايض عشان المتبقي من كل بند يتحسب في ميزانية الشهر ده.</div></div><span class="tiny" style="color:var(--brand);font-weight:700">تفعيل</span></div></button>`
         : '')}
     <div class="section">
-      <div class="section-head"><h2>حدود البنود</h2><span class="tiny muted">${cats.filter(c => state.budgets[c.id] > 0).length} بند بحد</span></div>
+      <div class="section-head"><h2>حدود البنود</h2><span class="tiny muted">${pl(cats.filter(c => state.budgets[c.id] > 0).length, 'بند واحد بحد', 'بندين بحد', 'بنود بحد', 'بند بحد')}</span></div>
       <div class="card pad">
         ${cats.length ? cats.map(c => {
           const base = state.budgets[c.id] || 0;
@@ -1138,16 +1146,16 @@ function renderReports() {
     </div>
     <div class="stat-grid" style="margin-bottom:14px">
       <div class="stat"><div class="k">الدخل</div><div class="v tone-good">${num(inc)}</div><div class="d">${monthLabel(month)}</div></div>
-      <div class="stat"><div class="k">المصروف</div><div class="v tone-bad">${num(t.exp)}</div><div class="d">${rows.length} بند</div></div>
+      <div class="stat"><div class="k">المصروف</div><div class="v tone-bad">${num(t.exp)}</div><div class="d">${pl(rows.length, 'بند واحد', 'بندين', 'بنود', 'بند')}</div></div>
       <div class="stat"><div class="k">${saved >= 0 ? 'الادخار' : 'العجز'}</div><div class="v ${saved >= 0 ? 'tone-good' : 'tone-bad'}">${num(Math.abs(saved))}</div><div class="d">${inc > 0 ? pct((saved / inc) * 100) + ' من الدخل' : 'حدّد دخلك'}</div></div>
-      <div class="stat"><div class="k">متوسط اليوم</div><div class="v">${num(Math.round(avgDay))}</div><div class="d">${elapsed} يوم</div></div>
+      <div class="stat"><div class="k">متوسط اليوم</div><div class="v">${num(Math.round(avgDay))}</div><div class="d">${pl(elapsed, 'يوم', 'يومين', 'أيام', 'يوم')}</div></div>
     </div>
     ${(() => {
       const p = projectedExpense(month);
       const vsIncome = inc > 0 ? (p.value / inc) * 100 : null;
       const over = vsIncome !== null && vsIncome > 100;
       return `<div class="section">
-      <div class="section-head"><h2>متوقع نهاية الشهر</h2><span class="tiny muted">${p.isNow ? 'بناءً على ' + p.elapsed + ' يوم' : 'الشهر خلص'}</span></div>
+      <div class="section-head"><h2>متوقع نهاية الشهر</h2><span class="tiny muted">${p.isNow ? 'بناءً على ' + pl(p.elapsed, 'يوم', 'يومين', 'أيام', 'يوم') : 'الشهر خلص'}</span></div>
       <div class="card pad proj">
         <div class="row" style="align-items:flex-end;gap:10px">
           <div class="grow">
@@ -1216,7 +1224,7 @@ function renderReports() {
             <div class="body">
               <div class="l1"><span>${esc(c.name)}</span><span>${num(v)} ج.م</span></div>
               <div class="progress" style="height:6px"><i style="width:${clamp((v / totalExp) * 100, 2, 100)}%;background:${c.color}"></i></div>
-              <div class="l2"><span>${cnt} عملية · ${deltaHTML}${budgetHTML}</span><span>${pct((v / totalExp) * 100)}</span></div>
+              <div class="l2"><span>${pl(cnt, 'عملية', 'عمليتين', 'عمليات', 'عملية')} · ${deltaHTML}${budgetHTML}</span><span>${pct((v / totalExp) * 100)}</span></div>
             </div>
           </button>`;
         }).join('') : `<div class="empty" style="padding:14px 6px"><div class="art">${ic('chart','xl')}</div><h3>مفيش بيانات للشهر ده</h3><p>اختار شهر تاني أو سجّل عمليات جديدة.</p></div>`}
@@ -1235,7 +1243,7 @@ function renderReports() {
         <button class="setting" data-act="share-app"><span class="ic">${ic('share')}</span><span class="tx"><span class="t1">شارك التطبيق</span><span class="t2">ابعت اللينك لأصحابك</span></span><span class="arrow">←</span></button>
       </div>
     </div>
-    <div class="footer-note">${state.tx.length} عملية محفوظة على جهازك</div>
+    <div class="footer-note">${pl(state.tx.length, 'عملية محفوظة', 'عمليتين محفوظتين', 'عمليات محفوظة', 'عملية محفوظة')} على جهازك</div>
   </main>`;
 }
 
@@ -1260,7 +1268,7 @@ function exportCSV() {
   ]);
   const csv = '\uFEFF' + [head, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\r\n');
   download('masareefy-' + todayStr() + '.csv', csv, 'text/csv;charset=utf-8');
-  toast('تم تصدير ' + state.tx.length + ' عملية');
+  toast('تم تصدير ' + pl(state.tx.length, 'عملية', 'عمليتين', 'عمليات', 'عملية'));
 }
 function exportJSON() {
   download('masareefy-backup-' + todayStr() + '.json', JSON.stringify(state, null, 2), 'application/json');
@@ -1277,7 +1285,7 @@ function importJSON() {
       try {
         const data = JSON.parse(String(reader.result));
         if (!data || !Array.isArray(data.tx)) throw new Error('bad');
-        const ok = confirm(`الملف فيه ${data.tx.length} عملية. هيتم استبدال بياناتك الحالية. تكمل؟`);
+        const ok = confirm(`الملف فيه ${pl(data.tx.length, 'عملية', 'عمليتين', 'عمليات', 'عملية')}. هيتم استبدال بياناتك الحالية. تكمل؟`);
         if (!ok) return;
         state = { ...defaultState(), ...data, settings: { ...defaultState().settings, ...(data.settings || {}) } };
         save(); applyTheme(); render(); toast('تم استرجاع البيانات');
@@ -1336,7 +1344,7 @@ function renderSettings() {
         <div class="brand-mark" style="width:46px;height:46px;border-radius:15px;background:linear-gradient(160deg,var(--brand-2),var(--brand));display:grid;place-items:center">
           <svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/></svg>
         </div>
-        <div class="grow"><b style="font-size:15px">مصاريفي</b><div class="small muted">${state.tx.length} عملية · ${Object.keys(state.budgets).length} بند بميزانية</div></div>
+        <div class="grow"><b style="font-size:15px">مصاريفي</b><div class="small muted">${pl(state.tx.length, 'عملية', 'عمليتين', 'عمليات', 'عملية')} · ${pl(Object.keys(state.budgets).length, 'بند واحد بميزانية', 'بندين بميزانية', 'بنود بميزانية', 'بند بميزانية')}</div></div>
       </div>
       <div class="divider" style="margin:14px 0"></div>
       <button class="setting" style="padding-top:4px" data-act="edit-income">
@@ -1408,7 +1416,7 @@ function openEditBudgetSheet() {
 function openResetSheet() {
   openSheet(`${sheetHeader('مسح كل البيانات', 'مش هينفع ترجع بعد المسح')}
     <div class="card pad" style="margin-bottom:14px;background:var(--danger-soft);border-color:transparent">
-      <b style="font-size:13px;color:var(--danger)">هيتم مسح ${state.tx.length} عملية و${Object.keys(state.budgets).length} حد ميزانية و${state.goals.length} هدف.</b>
+      <b style="font-size:13px;color:var(--danger)">هيتم مسح ${pl(state.tx.length, 'عملية', 'عمليتين', 'عمليات', 'عملية')} و${pl(Object.keys(state.budgets).length, 'حد ميزانية واحد', 'حدين ميزانية', 'حدود ميزانية', 'حد ميزانية')} و${pl(state.goals.length, 'هدف واحد', 'هدفين', 'أهداف', 'هدف')}.</b>
       <div class="small" style="margin-top:6px;color:var(--danger)">لو محتاج تحتفظ بيهم، اعمل نسخة احتياطية الأول.</div>
     </div>
     <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">إلغاء</button><button class="btn danger" data-act="confirm-reset">امسح كل شيء</button></div>`);
@@ -1756,4 +1764,4 @@ function init() {
       navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err));
     });
   }
-             }
+                              }
