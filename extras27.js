@@ -79,6 +79,7 @@
         if (monthOf(tj.date) !== prevKey) continue;
         prevExp += Number(tj.amount) || 0;
       }
+      var pctP = function (v) { return Math.round(Number(v) || 0) + '%'; };
       var lines = ['ملخص ' + monthLabel(mk), ''];
       lines.push('المصروف: ' + money(exp));
       if (inc > 0) lines.push('الدخل: ' + money(inc));
@@ -87,15 +88,15 @@
         lines.push('', 'أكبر ' + pl(top.length, 'بند', 'بندين', 'بنود', 'بند') + ' من المصروف:');
         for (var k = 0; k < top.length; k++) {
           var v = byCat[top[k]];
-          lines.push((k + 1) + ') ' + top[k] + ': ' + money(v) + ' (' + pct((v / exp) * 100) + ')');
+          lines.push((k + 1) + ') ' + top[k] + ': ' + money(v) + ' (' + pctP((v / exp) * 100) + ')');
         }
       }
       if (prevExp > 0 && exp > 0) {
         var diff = ((exp - prevExp) / prevExp) * 100;
         var dTxt;
         if (Math.abs(diff) < 0.5) dTxt = 'زي ' + monthLabel(prevKey) + ' بالظبط';
-        else if (diff > 0) dTxt = 'أكتر بـ ' + pct(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
-        else dTxt = 'أقل بـ ' + pct(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
+        else if (diff > 0) dTxt = 'أكتر بـ ' + pctP(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
+        else dTxt = 'أقل بـ ' + pctP(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
         lines.push('', 'المقارنة: ' + dTxt + ' — كان ' + money(prevExp));
       } else if (exp > 0) {
         lines.push('', 'مفيش بيانات لشهر ' + monthLabel(prevKey) + ' أقارن بيها.');
@@ -124,7 +125,14 @@
             var ta = sheet.querySelector('#x54ta');
             if (!ta) return;
             ta.value = txt;
-            setTimeout(function () { try { ta.focus(); ta.select(); } catch (e) { } }, 80);
+            setTimeout(function () {
+              try {
+                ta.focus();
+                ta.setSelectionRange(0, ta.value.length);
+                ta.scrollTop = 0;
+              } catch (e) { }
+              requestAnimationFrame(function () { try { ta.scrollTop = 0; ta.scrollLeft = 0; } catch (e) { } });
+            }, 80);
           } });
     } catch (e) { }
   }
