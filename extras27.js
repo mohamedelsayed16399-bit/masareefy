@@ -50,6 +50,7 @@
   }, 500);
 
   /* 3) زر نسخ ملخص الشهر كنص جاهز للمشاركة */
+  var APP_LINK = 'https://mohamedelsayed16399-bit.github.io/masareefy/';
   function summaryText() {
     try {
       var mk = (typeof month !== 'undefined' && month) ? month : monthKey(); /* x57: الشهر المعروض */
@@ -68,7 +69,7 @@
       }
       var top = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).slice(0, 3);
       if (!state.tx.length || (exp === 0 && inc === 0)) {
-        return 'ملخص ' + monthLabel(mk) + '\n\nمفيش عمليات متسجلة في الشهر ده لسه.\n\n— من تطبيق مصاريفي';
+        return 'مصاريفي في ' + monthLabel(mk) + '\n\nلسه مسجلتش أي مصروف الشهر ده.\n\nالتطبيق اللي بستخدمه: ' + APP_LINK;
       }
       /* مقارنة بالشهر اللي فات */
       var prevKey = addMonths(mk, -1);
@@ -80,15 +81,14 @@
         prevExp += Number(tj.amount) || 0;
       }
       var pctP = function (v) { return Math.round(Number(v) || 0) + '%'; };
-      var lines = ['ملخص ' + monthLabel(mk), ''];
-      lines.push('المصروف: ' + money(exp));
-      if (inc > 0) lines.push('الدخل: ' + money(inc));
-      if (inc > 0) lines.push('المتبقي: ' + money(inc - exp));
+      var lines = ['مصاريفي في ' + monthLabel(mk), ''];
+      if (inc > 0) lines.push('صرفت ' + money(exp) + ' من دخل ' + money(inc) + '، وفاضل ' + money(inc - exp) + '.');
+      else lines.push('صرفت ' + money(exp) + ' الشهر ده.');
       if (top.length) {
         lines.push('', 'أكبر ' + pl(top.length, 'بند', 'بندين', 'بنود', 'بند') + ' من المصروف:');
         for (var k = 0; k < top.length; k++) {
           var v = byCat[top[k]];
-          lines.push((k + 1) + ') ' + top[k] + ': ' + money(v) + ' (' + pctP((v / exp) * 100) + ')');
+          lines.push((k + 1) + ') ' + top[k] + ' — ' + money(v) + ' (' + pctP((v / exp) * 100) + ')');
         }
       }
       if (prevExp > 0 && exp > 0) {
@@ -97,11 +97,11 @@
         if (Math.abs(diff) < 0.5) dTxt = 'زي ' + monthLabel(prevKey) + ' بالظبط';
         else if (diff > 0) dTxt = 'أكتر بـ ' + pctP(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
         else dTxt = 'أقل بـ ' + pctP(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
-        lines.push('', 'المقارنة: ' + dTxt + ' — كان ' + money(prevExp));
+        lines.push('', dTxt + ' (كان ' + money(prevExp) + ').');
       } else if (exp > 0) {
         lines.push('', 'مفيش بيانات لشهر ' + monthLabel(prevKey) + ' أقارن بيها.');
       }
-      lines.push('', '— من تطبيق مصاريفي');
+      lines.push('', 'التطبيق اللي بستخدمه: ' + APP_LINK);
       return lines.join('\n');
     } catch (e) { return ''; }
   }
@@ -203,7 +203,7 @@
       }
       if (!n) return '';
       lines.push('', 'الإجمالي: ' + money(tot) + (totB > 0 ? ' من ' + money(totB) : ''));
-      lines.push('', '— من تطبيق مصاريفي');
+      lines.push('', 'التطبيق اللي بستخدمه: ' + APP_LINK);
       return lines.join('\n');
     } catch (e) { return ''; }
   }
