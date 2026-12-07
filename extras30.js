@@ -87,7 +87,7 @@
     box.innerHTML =
       '<div class="x57-verdict ' + cls + '">' + verdict + '</div>' +
       '<div class="x57-line"><span class="muted">فاضل من الشهر بعد الصرف</span><b>' + money(afterMonth) + '</b></div>' +
-      '<div class="x57-line"><span class="muted">مصروف اليوم المتاح (' + c.daysLeft + ' يوم باقي)</span><b>' + money(c.daily) + '</b></div>' +
+      '<div class="x57-line"><span class="muted">مصروف اليوم المتاح (' + pl(c.daysLeft, 'يوم باقي', 'يومين باقيين', 'أيام باقية', 'يوم باقي') + ')</span><b>' + money(c.daily) + '</b></div>' +
       '<div class="x57-line"><span class="muted">بعد الصرف فاضل لليوم</span><b>' + money(afterDaily) + '</b></div>';
   }
 
