@@ -12,7 +12,7 @@ function openCatDrill(catId) {
   const allExp = totals(month).exp;
   const usedPct = allExp > 0 ? (total / allExp) * 100 : 0;
   const big = list.slice().sort((a, b) => b.amount - a.amount)[0];
-  openSheet(`${sheetHeader(c.name, monthLabel(month) + ' · ' + list.length + ' عملية')}
+  openSheet(`${sheetHeader(c.name, monthLabel(month) + ' · ' + pl(list.length, 'عملية', 'عمليتين', 'عمليات', 'عملية'))}
     <div class="stat-grid" style="margin-bottom:12px">
       <div class="stat"><div class="k">إجمالي البند</div><div class="v">${num(total)}</div><div class="d">${pct(usedPct)} من مصروف الشهر</div></div>
       <div class="stat"><div class="k">متوسط العملية</div><div class="v">${num(Math.round(avg))}</div><div class="d">${num(Math.round(dayAvg))} ج.م/يوم</div></div>
@@ -499,7 +499,7 @@ function renderCsvSheet() {
       <div class="field"><label>عمود البند (اختياري)</label><select class="input" data-act="csv-map" data-field="cat">${colOpts(csvState.map.cat)}</select></div>
     </div>
     <div class="card pad" style="margin:6px 0 12px">
-      <div class="row" style="justify-content:space-between"><span class="small" style="font-weight:700">جاهز للاستيراد</span><span class="small tnum">${num(fresh)} عملية</span></div>
+      <div class="row" style="justify-content:space-between"><span class="small" style="font-weight:700">جاهز للاستيراد</span><span class="small tnum">${pl(fresh, 'عملية', 'عمليتين', 'عمليات', 'عملية')}</span></div>
       <div class="tiny muted" style="margin-top:6px">مصروف ${money(totalExp)}${totalInc ? ' · دخل ' + money(totalInc) : ''}${bad ? ' · ' + bad + ' صف هيتخطى (تاريخ أو مبلغ غير صالح)' : ''}${dupes.length ? ' · ' + dupes.length + ' مكرر موجود بالفعل' : ''}</div>
     </div>
     ${preview.length ? `<div class="csv-preview">${preview.map(x => `<div class="csv-row">
@@ -509,7 +509,7 @@ function renderCsvSheet() {
       </div>`).join('')}</div>` : ''}
     <div class="sheet-actions">
       <button class="btn ghost" data-act="close-sheet">إلغاء</button>
-      <button class="btn" data-act="csv-import" ${fresh ? '' : 'disabled'}>استورد ${fresh} عملية</button>
+      <button class="btn" data-act="csv-import" ${fresh ? '' : 'disabled'}>استورد ${pl(fresh, 'عملية', 'عمليتين', 'عمليات', 'عملية')}</button>
     </div>`);
 }
 
@@ -526,7 +526,7 @@ function runCsvImport() {
   save();
   closeSheet();
   render();
-  toast('تم استيراد ' + added + ' عملية' + (skipped ? ' وتخطي ' + skipped + ' مكرر' : ''));
+  toast('تم استيراد ' + pl(added, 'عملية', 'عمليتين', 'عمليات', 'عملية') + (skipped ? ' وتخطي ' + skipped + ' مكرر' : ''));
 }
 
 /* ============================ الديون والسلف ============================ */
@@ -754,7 +754,7 @@ function planRowHTML(p) {
   return `<div class="csv-row" style="align-items:center;${done ? 'opacity:.65' : ''}">
     <span class="avatar" style="background:rgba(139,92,246,.12)">${ic('debts')}</span>
     <div class="grow"><b>${esc(p.title)}</b>
-      <div class="tiny muted">${money(p.perMonth)} × ${months} شهر · فاضل ${money(planRemaining(p))}</div>
+      <div class="tiny muted">${money(p.perMonth)} × ${pl(months, 'شهر', 'شهرين', 'شهور', 'شهر')} · فاضل ${money(planRemaining(p))}</div>
       <div class="progress" style="height:5px;margin-top:5px;max-width:170px"><i style="width:${pctW}%;background:#7C3AED"></i></div>
       <div class="tiny muted" style="margin-top:3px">${paid} من ${months} قسط${done ? ' · اكتمل' : ''}</div>
     </div>
@@ -1380,7 +1380,7 @@ function cycleCardHTML() {
     </div>
     ${hasInc ? `<div class="progress" style="margin-top:9px"><i class="${cls}" style="width:${p}%"></i></div>` : ''}
     <div class="row" style="justify-content:space-between;margin-top:7px">
-      <span class="tiny muted">${r.left > 0 ? 'فاضل ' + r.left + ' يوم في الدورة' : 'آخر يوم في الدورة'}</span>
+      <span class="tiny muted">${r.left > 0 ? 'فاضل ' + pl(r.left, 'يوم', 'يومين', 'أيام', 'يوم') + ' في الدورة' : 'آخر يوم في الدورة'}</span>
       <span class="tiny muted">${hasInc && r.left > 0 && s.left > 0 ? 'يعني ' + money(Math.round(s.left / r.left)) + ' في اليوم' : ''}</span>
     </div>
   </button>`;
@@ -1400,14 +1400,14 @@ function openCycleSheet(edit) {
   const s = cycleStats(r);
   const cats = Object.keys(s.byCat).map(id => ({ id, v: s.byCat[id] })).sort((a, b) => b.v - a.v).slice(0, 5);
   const top = cats.length ? cats[0].v : 0;
-  openSheet(`${sheetHeader('دورة الراتب', 'من ' + cycDate(r.start) + ' لـ ' + cycDate(r.end) + ' · فاضل ' + r.left + ' يوم')}
+  openSheet(`${sheetHeader('دورة الراتب', 'من ' + cycDate(r.start) + ' لـ ' + cycDate(r.end) + ' · فاضل ' + pl(r.left, 'يوم', 'يومين', 'أيام', 'يوم'))}
     <div class="stat-grid" style="margin-bottom:12px">
       <div class="stat"><div class="k">دخل الدورة</div><div class="v">${num(s.inc)}</div><div class="d">${s.count} عملية في الدورة</div></div>
       <div class="stat"><div class="k">مصروف الدورة</div><div class="v">${num(s.exp)}</div><div class="d">${s.inc > 0 ? pct(clamp((s.exp / s.inc) * 100, 0, 999)) + ' من الدخل' : 'مفيش دخل مسجّل'}</div></div>
     </div>
     ${s.inc > 0 ? `<div class="card pad" style="margin-bottom:12px">
       <div class="row" style="justify-content:space-between"><span class="small" style="font-weight:700">${s.left >= 0 ? 'الفاضل في الدورة' : 'زيادة عن دخل الدورة'}</span><b class="tnum ${s.left < 0 ? 'tone-bad' : ''}">${money(Math.abs(s.left))}</b></div>
-      ${r.left > 0 && s.left > 0 ? `<div class="tiny muted" style="margin-top:5px">يعني ${money(Math.round(s.left / r.left))} في اليوم لباقي ${r.left} يوم.</div>` : ''}
+      ${r.left > 0 && s.left > 0 ? `<div class="tiny muted" style="margin-top:5px">يعني ${money(Math.round(s.left / r.left))} في اليوم لباقي ${pl(r.left, 'يوم', 'يومين', 'أيام', 'يوم')}.</div>` : ''}
     </div>` : ''}
     ${cats.length ? `<div class="tiny muted" style="font-weight:700;margin:0 2px 8px">أعلى البنود في الدورة</div>
       <div class="card pad" style="margin-bottom:12px">${cats.map(c => {
@@ -1458,7 +1458,7 @@ insightsFor = function (key) {
       if (s.inc > 0 && s.left < 0) {
         out.push({ tone: 'bad', icon: 'alert', title: 'دورة الراتب خلصت فلوسها', text: `صرفت <b>${money(s.exp)}</b> من دخل الدورة <b>${money(s.inc)}</b>، وفاضل <b>${r.left}</b> يوم على الراتب الجاي.` });
       } else if (s.inc > 0 && r.left > 0 && r.left <= 5) {
-        out.push({ tone: 'warn', icon: 'calendar', title: 'باقي ' + r.left + ' يوم في دورة الراتب', text: `فاضل <b>${money(s.left)}</b>، يعني <b>${money(Math.round(s.left / r.left))}</b> في اليوم.` });
+        out.push({ tone: 'warn', icon: 'calendar', title: 'باقي ' + pl(r.left, 'يوم', 'يومين', 'أيام', 'يوم') + ' في دورة الراتب', text: `فاضل <b>${money(s.left)}</b>، يعني <b>${money(Math.round(s.left / r.left))}</b> في اليوم.` });
       }
     }
   } catch (e) {}
@@ -1736,7 +1736,7 @@ function backupAgeLabel() {
   const days = Math.floor((Date.now() - last) / 86400000);
   if (days <= 0) return 'آخر نسخة احتياطية النهاردة';
   if (days === 1) return 'آخر نسخة احتياطية إمبارح';
-  return 'آخر نسخة احتياطية من ' + days + ' يوم';
+  return 'آخر نسخة احتياطية من ' + pl(days, 'يوم', 'يومين', 'أيام', 'يوم');
 }
 
 function backupCardHTML() {
@@ -1812,4 +1812,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-  }
+          }
