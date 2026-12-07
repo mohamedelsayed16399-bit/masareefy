@@ -53,7 +53,7 @@
           var btn = card.querySelector('[data-act="x52-go"]');
           if (btn && btn.parentNode === card) card.insertBefore(ex, btn); else card.appendChild(ex);
         }
-        ex.textContent = 'و' + extra + ' عملية كمان — شوفهم في «كل العمليات» تحت';
+        ex.textContent = 'و' + pl(extra, 'عملية', 'عمليتين', 'عمليات', 'عملية') + ' كمان — شوفهم في «كل العمليات» تحت';
       } else if (ex) {
         ex.remove();
       }
