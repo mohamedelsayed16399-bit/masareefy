@@ -111,10 +111,10 @@
         diffLine = 'مفيش صرف متسجل في الفترة دي من الشهرين.';
       }
       card.innerHTML = '<div class="section-head"><h2 style="font-size:16px">نفس الفترة من الشهر اللي فات</h2>' +
-        '<span class="tiny muted">أول ' + dayLimit + ' يوم</span></div>' +
+        '<span class="tiny muted">أول ' + pl(dayLimit, 'يوم', 'يومين', 'أيام', 'يوم') + '</span></div>' +
         '<div class="card pad x53-same">' +
-        '<div class="row" style="justify-content:space-between"><span class="tiny muted">' + monthLabel(cur) + ' (أول ' + dayLimit + ' يوم)</span><b class="danger">' + money(a) + '</b></div>' +
-        '<div class="row" style="justify-content:space-between"><span class="tiny muted">' + monthLabel(prev) + ' (أول ' + prevLimit + ' يوم)</span><b>' + money(b) + '</b></div>' +
+        '<div class="row" style="justify-content:space-between"><span class="tiny muted">' + monthLabel(cur) + ' (أول ' + pl(dayLimit, 'يوم', 'يومين', 'أيام', 'يوم') + ')</span><b class="danger">' + money(a) + '</b></div>' +
+        '<div class="row" style="justify-content:space-between"><span class="tiny muted">' + monthLabel(prev) + ' (أول ' + pl(prevLimit, 'يوم', 'يومين', 'أيام', 'يوم') + ')</span><b>' + money(b) + '</b></div>' +
         '<div class="tiny muted note">' + diffLine + '</div>' +
         '</div>';
     } catch (e) {}
