@@ -114,6 +114,20 @@
       } catch (e) { rej(e); }
     });
   }
+  /* لو النسخ فشل (متصفح منع الكليبورد) — نعرض النص في شيت يتحدد كله */
+  function showSummaryFallback(txt) {
+    try {
+      openSheet(sheetHeader('ملخص الشهر', 'انسخ النص ده يدوي') +
+        '<textarea id="x54ta" class="input" rows="12" style="height:auto;min-height:220px;line-height:1.7;text-align:right" readonly></textarea>' +
+        '<div class="tiny muted" style="margin-top:8px">اضغط جوه الصندوق واختار «تحديد الكل» بعدين «نسخ».</div>',
+        { onOpen: function (sheet) {
+            var ta = sheet.querySelector('#x54ta');
+            if (!ta) return;
+            ta.value = txt;
+            setTimeout(function () { try { ta.focus(); ta.select(); } catch (e) { } }, 80);
+          } });
+    } catch (e) { }
+  }
   function copyCard() {
     try {
       if (typeof view === 'undefined' || view !== 'reports') return;
@@ -138,7 +152,10 @@
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
     var txt = summaryText();
-    copyText(txt).then(function () { _toast('اتنسخ — الصقه في أي مكان'); }, function () { _toast('مقدرتش أنسخ، جرّب تاني'); });
+    copyText(txt).then(function () { _toast('اتنسخ — الصقه في أي مكان'); }, function () {
+      _toast('مقدرتش أنسخ تلقائي — النص جوه الشيت');
+      showSummaryFallback(txt);
+    });
   }, true);
 
   var pending = false;
