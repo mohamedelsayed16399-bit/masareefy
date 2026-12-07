@@ -79,11 +79,11 @@ function yearSheet(year) {
       </div></div>` : `
     <div class="card pad" style="margin-bottom:12px">
       ${yearBarsHTML(st)}
-      <div class="tiny muted" style="text-align:center">مصروف كل شهر — ${st.activeMonths} شهر فيهم صرف</div>
+      <div class="tiny muted" style="text-align:center">مصروف كل شهر — ${pl(st.activeMonths, 'شهر', 'شهرين', 'شهور', 'شهر')} فيهم صرف</div>
     </div>
     <div class="stat-grid" style="margin-bottom:12px">
       <div class="stat"><div class="k">دخل السنة</div><div class="v tone-good">${num(st.inc)}</div><div class="d">${st.year}</div></div>
-      <div class="stat"><div class="k">مصروف السنة</div><div class="v tone-bad">${num(st.exp)}</div><div class="d">${st.count} عملية</div></div>
+      <div class="stat"><div class="k">مصروف السنة</div><div class="v tone-bad">${num(st.exp)}</div><div class="d">${pl(st.count, 'عملية', 'عمليتين', 'عمليات', 'عملية')}</div></div>
       <div class="stat"><div class="k">${st.saved >= 0 ? 'ادخار السنة' : 'عجز السنة'}</div><div class="v ${st.saved >= 0 ? 'tone-good' : 'tone-bad'}">${num(Math.abs(st.saved))}</div><div class="d">${st.inc > 0 ? (st.saved >= 0 ? pct((st.saved / st.inc) * 100) + ' من الدخل' : 'المصروف أكبر من الدخل') : 'حدّد دخلك'}</div></div>
       <div class="stat"><div class="k">متوسط الشهر</div><div class="v">${num(st.avgExp)}</div><div class="d">مصروف</div></div>
     </div>
