@@ -141,8 +141,9 @@
                 var top = ta.getBoundingClientRect().top;
                 var sh = sheet.getBoundingClientRect();
                 var footH = foot ? foot.getBoundingClientRect().height : 120;
-                var avail = Math.max(150, Math.round(sh.bottom - top - footH - 12));
-                ta.style.height = Math.min(need, avail) + 'px';
+                ta.style.height = Math.max(150, Math.round(need)) + 'px';
+                var tb = ta.getBoundingClientRect().bottom, ft = foot ? foot.getBoundingClientRect().top : 0;
+                if (foot && tb > ft - 4) ta.style.height = Math.max(150, Math.round(need - (tb - ft + 4))) + 'px';
               } catch (e) { }
             }
             var sb = sheet.querySelector('#x68sel');
