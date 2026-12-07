@@ -1812,4 +1812,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-          }
+}
