@@ -229,3 +229,200 @@ function x38Header() {
   ].join('');
   document.head.appendChild(st);
 }
+/* مصاريفي — وحدات إضافية 39: تصحيح جمع «أول N يوم» و«N بند بميزانية»،
+   تحويل أسهم ▲▼ المعلّقة لكلام مفهوم، وشيت «قسّم الفاتورة» الجديد */
+'use strict';
+
+/* ============ 0) CSS ============ */
+(function () {
+  if (document.getElementById('x39css')) return;
+  const st = document.createElement('style');
+  st.id = 'x39css';
+  st.textContent = [
+    '.x39-card{margin:10px 0 0}',
+    '.x39-card .t1{display:block;font-size:14px;font-weight:800}',
+    '.x39-card .t2{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}',
+    '.x39-ppl{display:flex;align-items:center;gap:10px}',
+    '.x39-ppl b{font-size:19px;font-weight:800;min-width:34px;text-align:center;font-variant-numeric:tabular-nums}',
+    '.x39-ppl .icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}',
+    '.x39-chips{display:flex;flex-wrap:wrap;gap:8px}',
+    '.x39-chip{min-height:44px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:12.5px}',
+    '.x39-chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}',
+    '.x39-out{margin-top:12px}',
+    '.x39-kv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}',
+    '.x39-kv:last-child{border-bottom:0}',
+    '.x39-kv .k{font-size:12.5px;color:var(--muted);font-weight:600}',
+    '.x39-kv .v{font-weight:800;font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap}',
+    '.x39-big{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}'
+  ].join('');
+  document.head.appendChild(st);
+})();
+
+/* ============ 1) تصحيح النصوص ============ */
+function x39PluralWord(v, one, two, few, many) {
+  if (v === 0) return 'مفيش ' + few;
+  if (v === 1) return one;
+  if (v === 2) return two;
+  if (v <= 10) return v + ' ' + few;
+  return v + ' ' + many;
+}
+
+function x39FixText(root) {
+  if (!root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  let n;
+  while ((n = w.nextNode())) {
+    const t = n.nodeValue;
+    if (!t || !/[\u0621-\u064A]/.test(t)) continue;
+    let u = t;
+
+    /* «أول 7 يوم» → «أول 7 أيام» (3–10 أيام، 11+ يوم) */
+    u = u.replace(/أول\s+(\d+)\s+يوم(?!ين)/g, function (m, d) {
+      const v = parseInt(d, 10);
+      if (v === 1) return 'أول يوم';
+      if (v === 2) return 'أول يومين';
+      if (v <= 10) return 'أول ' + v + ' أيام';
+      return 'أول ' + v + ' يوم';
+    });
+
+    /* «10 بند بميزانية» → «10 بنود بميزانية» */
+    u = u.replace(/(\d+)\s+بند\s+بميزانية/g, function (m, d) {
+      return x39PluralWord(parseInt(d, 10), 'بند واحد بميزانية', 'بندين بميزانية', 'بنود بميزانية', 'بند بميزانية');
+    });
+
+    /* أسهم ▲▼ في أول السطر → كلام مفهوم */
+    const mm = u.match(/^\s*([▲▼])\s*(.+)$/);
+    if (mm) {
+      const rest = mm[2];
+      if (/^[\d٠-٩]/.test(rest)) {
+        u = (mm[1] === '▲' ? 'أكثر بـ ' : 'أقل بـ ') + rest;
+      } else {
+        u = rest;
+      }
+    }
+
+    if (u !== t) n.nodeValue = u;
+  }
+}
+
+/* ============ 2) شيت «قسّم الفاتورة» ============ */
+const x39 = { total: '', ppl: 2, tip: 0 };
+
+function x39Share() {
+  const total = parseFloat(String(x39.total).replace(/,/g, '')) || 0;
+  const ppl = Math.max(1, x39.ppl | 0);
+  const withTip = total * (1 + x39.tip / 100);
+  return { total: total, ppl: ppl, withTip: withTip, share: withTip / ppl };
+}
+
+function x39Inner() {
+  const s = x39Share();
+  if (!s.total) {
+    return '<div class="small muted">اكتب إجمالي الفاتورة فوق، وهحسبلك نصيب كل واحد على طول.</div>';
+  }
+  const rows = [];
+  if (x39.tip) rows.push('<div class="x39-kv"><span class="k">الإجمالي مع ' + x39.tip + '٪ خدمة</span><span class="v">' + money(s.withTip) + '</span></div>');
+  rows.push('<div class="x39-kv"><span class="k">عدد الناس</span><span class="v">' + s.ppl + '</span></div>');
+  return '<div class="tiny muted" style="font-weight:700">نصيب كل واحد</div>' +
+    '<div class="x39-big" style="margin:4px 0 10px">' + money(s.share) + '</div>' +
+    rows.join('');
+}
+
+function x39Paint() {
+  const out = document.getElementById('x39out');
+  if (out) out.innerHTML = x39Inner();
+  const pplEl = document.getElementById('x39ppl');
+  if (pplEl) pplEl.textContent = x39.ppl;
+  document.querySelectorAll('.x39-chip').forEach(function (c) {
+    c.classList.toggle('on', parseInt(c.dataset.tip, 10) === x39.tip);
+  });
+}
+
+function openSplitSheet() {
+  const tips = [0, 5, 10, 12, 15];
+  openSheet(sheetHeader('قسّم الفاتورة', 'الإجمالي ÷ عدد الناس — بالخدمة لو فيه') +
+    '<div class="field"><label for="x39total">إجمالي الفاتورة</label>' +
+    '<input id="x39total" class="input" type="number" inputmode="decimal" placeholder="0" value="' + (x39.total || '') + '" data-autofocus></div>' +
+    '<div class="field"><label>عدد الناس</label><div class="x39-ppl">' +
+    '<button class="icon-btn" data-act="x39-minus" aria-label="أقل">−</button>' +
+    '<b id="x39ppl">' + x39.ppl + '</b>' +
+    '<button class="icon-btn" data-act="x39-plus" aria-label="أكتر">+</button></div></div>' +
+    '<div class="field"><label>خدمة / ضريبة</label><div class="x39-chips">' +
+    tips.map(function (t) {
+      return '<button class="x39-chip' + (t === x39.tip ? ' on' : '') + '" data-act="x39-tip" data-tip="' + t + '">' + (t ? t + '٪' : 'بدون') + '</button>';
+    }).join('') + '</div></div>' +
+    '<div class="card pad x39-out" id="x39out">' + x39Inner() + '</div>' +
+    '<button class="btn block" data-act="x39-save" style="margin-top:12px">سجّل نصيبي كمصروف</button>',
+    { onOpen: function (sheet) {
+        const inp = sheet.querySelector('#x39total');
+        if (inp) {
+          inp.addEventListener('input', function () { x39.total = inp.value; x39Paint(); });
+        }
+      } });
+}
+
+/* ============ 3) كارت على الرئيسية + معالجة الأحداث ============ */
+function x39Card() {
+  const host = document.getElementById('view');
+  if (!host) return;
+  if (host.querySelector('[data-act="x39-open"]')) return;
+  const cards = host.querySelectorAll('.card, button.card');
+  let anchor = null;
+  for (const c of cards) {
+    if (/مصروف اليوم المتاح|اليوم المتاح/.test(c.textContent || '')) { anchor = c; break; }
+  }
+  const el = document.createElement('div');
+  el.className = 'card pad x39-card';
+  el.innerHTML = '<div class="row" style="gap:12px;align-items:center">' +
+    '<div class="grow"><span class="t1">قسّم الفاتورة</span>' +
+    '<span class="t2">إجمالي ÷ عدد الناس، وتقدر تسجّل نصيبك على طول</span></div>' +
+    '<button class="btn sm soft" data-act="x39-open" style="min-height:44px;white-space:nowrap">افتح</button></div>';
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
+  else host.appendChild(el);
+}
+
+document.addEventListener('click', function (e) {
+  const t = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+  if (!t) return;
+  const act = t.dataset.act;
+  if (act === 'x39-open') {
+    e.preventDefault();
+    x39.total = ''; x39.ppl = 2; x39.tip = 0;
+    openSplitSheet();
+  } else if (act === 'x39-minus') {
+    x39.ppl = Math.max(1, x39.ppl - 1); x39Paint();
+  } else if (act === 'x39-plus') {
+    x39.ppl = Math.min(50, x39.ppl + 1); x39Paint();
+  } else if (act === 'x39-tip') {
+    x39.tip = parseInt(t.dataset.tip, 10) || 0; x39Paint();
+  } else if (act === 'x39-save') {
+    const s = x39Share();
+    if (!s.total) return;
+    openTxSheet();
+    sheetForm.amount = String(Math.round(s.share * 100) / 100);
+    sheetForm.note = 'نصيبي من فاتورة ' + money(s.total) + ' ÷ ' + s.ppl;
+    renderTxSheet();
+  }
+}, true);
+
+/* ============ 4) ربط ============ */
+function x39Sweep() {
+  try { x39FixText(document.getElementById('view')); } catch (e) { }
+  try { x39FixText(document.getElementById('sheetBody')); } catch (e) { }
+  try { x39Card(); } catch (e) { }
+  try { x39Watch(); } catch (e) { }
+}
+function x39Watch() {
+  const host = document.getElementById('view');
+  if (!host || host.dataset.x39w) return;
+  host.dataset.x39w = '1';
+  new MutationObserver(function () { try { x39Sweep(); } catch (e) { } })
+    .observe(host, { childList: true, subtree: true });
+}
+
+const _renderCore39 = render;
+render = function () {
+  _renderCore39();
+  x39Sweep();
+};
+x39Sweep();
