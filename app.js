@@ -1457,10 +1457,9 @@ function openOnboarding() {
       <input id="obIncome" class="input" type="text" inputmode="decimal" placeholder="مثال: 12000">
       <div class="tiny muted" style="margin-top:6px">بيساعدنا نحسب المتبقي ومعدل الادخار. تقدر تغيّره في أي وقت.</div></div>
     <div class="sheet-actions" style="flex-direction:column">
-      <button class="btn block" data-act="ob-start">يلا نبدأ</button>
-      <button class="btn ghost block" data-act="ob-first-tx">سجّل أول مصروف</button>
-      <button class="btn ghost block" data-act="ob-demo">شوف التطبيق ببيانات تجريبية</button>
+      <button class="btn block" data-act="ob-start" style="min-height:54px;font-size:16px">يلا نبدأ</button>
     </div>
+    <div style="text-align:center;margin-top:6px"><button data-act="ob-demo" style="background:none;border:0;box-shadow:none;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:10px 8px;cursor:pointer">أو شوف التطبيق ببيانات تجريبية</button></div>
     <div class="tiny muted" style="text-align:center;margin-top:12px">مفيش تسجيل ومفيش سيرفر — بياناتك على جهازك بس.</div>`);
 }
 
@@ -1690,8 +1689,7 @@ document.addEventListener('click', (e) => {
     case 'ob-start': {
       const val = round2(parseFloat(String($('#obIncome').value).replace(',', '.')));
       if (val > 0) state.settings.income = val;
-      state.settings.onboarded = true; save(); closeSheet(); render();
-      if (val > 0) toast('تمام! حدد ميزانيتك من تبويب الميزانية');
+      state.settings.onboarded = true; save(); closeSheet(); render(); openTxSheet(null);
       break;
     }
     case 'ob-demo': {
@@ -1702,12 +1700,6 @@ document.addEventListener('click', (e) => {
       save(); closeSheet(); month = monthKey(); txnFilter = { q: '', type: 'all', cat: 'all', month: monthKey() };
       go('home'); render();
       toast('دي بيانات تجريبية — امسحها من الإعدادات في أي وقت');
-      break;
-    }
-    case 'ob-first-tx': {
-      const val = round2(parseFloat(String($('#obIncome').value).replace(',', '.')));
-      if (val > 0) state.settings.income = val;
-      state.settings.onboarded = true; save(); closeSheet(); openTxSheet(null);
       break;
     }
     default: break;
@@ -1798,4 +1790,4 @@ function init() {
       navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err));
     });
   }
-}
+  }
