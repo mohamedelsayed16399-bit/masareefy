@@ -411,6 +411,19 @@ document.addEventListener('click', function (e) {
   }
 }, true);
 
+/* ============ 3b) أي توست ظاهر يتشال لحظة فتح الشيت ============ */
+const _openSheet38 = openSheet;
+openSheet = function (html, opts) {
+  try {
+    const t = document.getElementById('toast');
+    if (t && !t.hidden) {
+      t.classList.remove('show');
+      setTimeout(function () { t.hidden = true; }, 200);
+    }
+  } catch (e) { }
+  return _openSheet38(html, opts);
+};
+
 /* ============ 4) ربط ============ */
 function x39Sweep() {
   try { x39FixText(document.getElementById('view')); } catch (e) { }
