@@ -53,14 +53,14 @@
     var n = u.data.tx.length;
     return '<button class="setting" data-act="undo-restore" style="min-height:56px"><span class="ic">' + ic('save') + '</span>' +
       '<span class="tx"><span class="t1">تراجع عن آخر استرجاع</span>' +
-      '<span class="t2">رجّع بيانات ' + esc(when) + ' (' + n + ' عملية) — اللي كانت قبل الاسترجاع</span></span>' +
+      '<span class="t2">رجّع بيانات ' + esc(when) + ' (' + pl(n, 'عملية', 'عمليتين', 'عمليات', 'عملية') + ') — اللي كانت قبل الاسترجاع</span></span>' +
       '<span class="arrow">←</span></button>';
   }
 
   function doUndo() {
     var u = readUndo();
     if (!u) { toast('مفيش استرجاع نتراجع عنه'); return; }
-    var msg = 'هنرجّع بياناتك زي ما كانت قبل آخر استرجاع (' + u.data.tx.length + ' عملية). اللي اتضاف بعد كده هيتم استبداله. نكمل؟';
+    var msg = 'هنرجّع بياناتك زي ما كانت قبل آخر استرجاع (' + pl(u.data.tx.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') + '). اللي اتضاف بعد كده هيتم استبداله. نكمل؟';
     if (typeof confirm === 'function' && !confirm(msg)) return;
     try {
       state = u.data;
