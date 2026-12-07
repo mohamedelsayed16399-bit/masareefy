@@ -1,5 +1,5 @@
 /* مصاريفي — service worker */
-const CACHE = 'masareefy-v67';
+const CACHE = 'masareefy-v68';
 const ASSETS = [
   './',
   './index.html',
@@ -34,6 +34,7 @@ const ASSETS = [
   './extras27.js',
   './extras28.js',
   './extras29.js',
+  './extras30.js',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
