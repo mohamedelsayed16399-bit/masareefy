@@ -185,7 +185,7 @@
         old.style.cssText = 'margin-top:7px;font-size:12px;font-weight:800;letter-spacing:.1px';
         host.appendChild(old);
       }
-      var span = todayDay === 1 ? 'أول يوم' : (todayDay === 2 ? 'أول يومين' : 'أول ' + todayDay + ' أيام');
+      var span = 'أول ' + pl(todayDay, 'يوم', 'يومين', 'أيام', 'يوم');
       old.textContent = (pct < 0 ? '▼ أقل بـ ' : '▲ أكثر بـ ') + Math.abs(pct) + '% من ' + span + ' في ' + monthLabel(prev);
       old.style.color = pct < 0 ? '#9FE9C6' : '#FFD79A';
     } catch (e) {}
