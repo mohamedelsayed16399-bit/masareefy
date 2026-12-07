@@ -456,7 +456,8 @@ textarea.input{min-height:70px;resize:vertical}
 }
 
 /* R38: 44px tap targets (مساحة لمس مريحة) */
-.month-nav button{width:44px;height:44px;border-radius:12px}
+.month-nav button{width:44px;height:44px;border-radius:12px;flex:none} /* simfix-5: keep 44px at 195px (flex was squeezing to 17px) */
+.month-label{min-width:0} /* simfix-5: let label shrink so 44px nav buttons fit at 195px */
 .month-nav button svg{width:17px;height:17px}
 .icon-btn{width:44px;height:44px}
 .icon-btn svg{width:20px;height:20px}
