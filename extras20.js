@@ -174,7 +174,7 @@
       if (i >= 0) EXPENSE_CATS.splice(i, 1);
     }
     save(); render(); reopen(window.openCatsSheet);
-    undoBar('اتحذف البند' + (movedIds.length ? ' ونُقلت ' + movedIds.length + ' عملية لأخرى' : ''), function () {
+    undoBar('اتحذف البند' + (movedIds.length ? ' ونُقلت ' + pl(movedIds.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') + ' لأخرى' : ''), function () {
       if (!CAT[id]) { CAT[id] = c; if (typeof EXPENSE_CATS !== 'undefined') EXPENSE_CATS.push(c); }
       if (savedEntry && !byId(customCats(), id)) customCats().push(savedEntry);
       if (savedBudget !== undefined && state.budgets) state.budgets[id] = savedBudget;
