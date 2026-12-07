@@ -53,7 +53,7 @@ function x32Upcoming() {
   items.sort((a, b) => a.day - b.day);
   const total = items.reduce((a, x) => a + (Number(x.fx.amount) || 0), 0);
   const rows = items.map(x => `<div class="row" style="gap:9px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center">
-      <span class="tiny muted" style="flex:0 0 auto;text-align:center;background:var(--bg-2);border-radius:9px;padding:5px 7px;white-space:nowrap">${x.gap === 1 ? 'بكرة' : x.gap + ' يوم'}</span>
+      <span class="tiny muted" style="flex:0 0 auto;text-align:center;background:var(--bg-2);border-radius:9px;padding:5px 7px;white-space:nowrap">${x.gap === 1 ? 'بكرة' : pl(x.gap, 'يوم', 'يومين', 'أيام', 'يوم')}</span>
       <div class="grow" style="min-width:0">
         <div class="small" style="font-weight:700;overflow-wrap:anywhere">${esc(x.fx.title || 'مصروف ثابت')}</div>
         <div class="tiny muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((CAT[x.fx.cat] || CAT.other).name)}</div>
