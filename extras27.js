@@ -94,7 +94,8 @@
       if (prevExp > 0 && exp > 0) {
         var diff = ((exp - prevExp) / prevExp) * 100;
         var dTxt;
-        if (Math.abs(diff) < 0.5) dTxt = 'زي ' + monthLabel(prevKey) + ' بالظبط';
+        if (exp === prevExp) dTxt = 'زي ' + monthLabel(prevKey) + ' بالظبط';
+        else if (Math.abs(diff) < 0.5) dTxt = 'زي ' + monthLabel(prevKey) + ' تقريبًا';
         else if (diff > 0) dTxt = 'أكتر بـ ' + pctP(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
         else dTxt = 'أقل بـ ' + pctP(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
         lines.push('', dTxt + ' (كان ' + money(prevExp) + ').');
