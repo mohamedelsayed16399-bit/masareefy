@@ -142,7 +142,7 @@ function x38Plural() {
     fixed = fixed.replace(/\((\d+) يوم\)/g, function (_, n) {
       const v = Number(n);
       const w = v === 1 ? 'يوم واحد' : (v === 2 ? 'يومين' : (v <= 10 ? v + ' أيام' : v + ' يوم'));
-      return '(' + w + ')';
+      return '(' + w.replace(/ /g, '\u00A0') + ')';
     });
     /* «▲▼ مقارنة...» → «مقارنة...» */
     fixed = fixed.replace(/^[\u25B2\u25BC\u25B4\u25BE\s]+(?=مقارنة)/, '');
