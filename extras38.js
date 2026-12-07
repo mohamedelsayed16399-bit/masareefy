@@ -133,7 +133,7 @@ function x38Forecast() {
 function x38Plural() {
   const host = document.getElementById('view');
   if (!host) return;
-  const nodes = host.querySelectorAll('.section-head .tiny, .section-head .small');
+  const nodes = host.querySelectorAll('.footer-note, .section-head .tiny, .section-head .small, .tiny');
   for (const el of nodes) {
     const t = el.textContent || '';
     if (!/\d+ يوم/.test(t) || el.dataset.x38p) continue;
