@@ -1,0 +1,131 @@
+/* R54 — مصاريفي: كيبورد أرقام لخانات المبالغ، التوستات مش بتغطي الشيت، مفيش سكرول أفقي بأي حجم خط، وزر نسخ ملخص الشهر كنص */
+(function () {
+  if (window.__x54) return; window.__x54 = 1;
+
+  var css = [
+    '.x54-copy{width:100%;min-height:44px;margin-top:10px}',
+    '#view,#view .page{max-width:100%;overflow-x:clip}',
+    '#view .card,#view .section{min-width:0}',
+    '#view .row,#view .section-head{flex-wrap:wrap;row-gap:4px}',
+    '#view .row>*{min-width:0}',
+    '.x53-same .row b,.x53-same .row span{white-space:nowrap}'
+  ].join('');
+  var st = document.createElement('style');
+  st.id = 'extras27-r54';
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  /* 1) خانات المبالغ كانت type=text → على الموبايل بتفتح كيبورد حروف. بنخليها كيبورد أرقام */
+  function numericInputs() {
+    var scope = document.querySelectorAll('.sheet input, .sheet textarea');
+    for (var i = 0; i < scope.length; i++) {
+      var el = scope[i];
+      if (el.type === 'file' || el.type === 'date' || el.type === 'checkbox') continue;
+      if (el.getAttribute('inputmode')) continue;
+      var ph = (el.getAttribute('placeholder') || '').trim();
+      var hint = (el.getAttribute('aria-label') || '') + ' ' + (el.closest('.field') ? el.closest('.field').textContent : '');
+      var looksNumeric = ph === '0' || /^\d+$/.test(ph) || /مبلغ|ج\.م|سعر|قيمة|الهدف|الرصيد|الدخل/.test(hint);
+      if (looksNumeric) el.setAttribute('inputmode', 'decimal');
+    }
+  }
+
+  /* 2) التوستات العادية ما تظهرش فوق شيت مفتوح (كانت بتغطي زرار الحفظ) */
+  var _toast = toast;
+  var queue = [];
+  function sheetOpen() {
+    var s = document.getElementById('sheet');
+    return !!(s && !s.hidden);
+  }
+  toast = function (msg) {
+    if (sheetOpen()) {
+      queue.push(String(msg));
+      if (queue.length > 2) queue.shift();
+      return;
+    }
+    return _toast(msg);
+  };
+  setInterval(function () {
+    if (!queue.length || sheetOpen()) return;
+    _toast(queue.shift());
+  }, 500);
+
+  /* 3) زر نسخ ملخص الشهر كنص جاهز للمشاركة */
+  function summaryText() {
+    try {
+      var mk = monthKey();
+      var inc = 0, exp = 0, byCat = {};
+      for (var i = 0; i < state.tx.length; i++) {
+        var t = state.tx[i];
+        if (monthOf(t.date) !== mk) continue;
+        var a = Number(t.amount) || 0;
+        if (t.type === 'income') inc += a;
+        else {
+          exp += a;
+          var n = '';
+          try { n = catOf(t).name; } catch (e) { n = 'أخرى'; }
+          byCat[n] = (byCat[n] || 0) + a;
+        }
+      }
+      var top = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).slice(0, 3);
+      var lines = ['ملخص ' + monthLabel(mk), 'الدخل: ' + money(inc), 'المصروف: ' + money(exp), 'المتبقي: ' + money(inc - exp)];
+      if (top.length) {
+        lines.push('أكبر البنود:');
+        for (var k = 0; k < top.length; k++) lines.push('• ' + top[k] + ' — ' + money(byCat[top[k]]));
+      }
+      lines.push('— من تطبيق مصاريفي');
+      return lines.join('\n');
+    } catch (e) { return ''; }
+  }
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt);
+    return new Promise(function (res, rej) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); res();
+      } catch (e) { rej(e); }
+    });
+  }
+  function copyCard() {
+    try {
+      if (typeof view === 'undefined' || view !== 'reports') return;
+      var page = document.querySelector('#view .page');
+      if (!page) return;
+      var box = document.getElementById('x54-copy');
+      if (!box) {
+        box = document.createElement('section');
+        box.className = 'section';
+        box.id = 'x54-copy';
+        var anchor = document.getElementById('x53-same');
+        if (anchor && anchor.parentNode === page) page.insertBefore(box, anchor.nextSibling);
+        else page.appendChild(box);
+      }
+      box.innerHTML = '<div class="card pad"><div class="tiny muted" style="margin-bottom:8px">ملخص الشهر كنص جاهز للواتساب أو أي مكان</div>' +
+        '<button class="btn ghost x54-copy" data-act="x54-copy">انسخ ملخص ' + monthLabel(monthKey()) + '</button></div>';
+    } catch (e) {}
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-act="x54-copy"]') : null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var txt = summaryText();
+    copyText(txt).then(function () { _toast('اتنسخ — الصقه في أي مكان'); }, function () { _toast('مقدرتش أنسخ، جرّب تاني'); });
+  }, true);
+
+  var pending = false;
+  function refresh() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function () {
+      pending = false;
+      try { copyCard(); } catch (e) {}
+      try { numericInputs(); } catch (e) {}
+    });
+  }
+  refresh();
+  try {
+    new MutationObserver(refresh).observe(document.getElementById('view') || document.body, { childList: true, subtree: true });
+    new MutationObserver(refresh).observe(document.getElementById('sheet') || document.body, { childList: true, subtree: true });
+  } catch (e) {}
+})();
