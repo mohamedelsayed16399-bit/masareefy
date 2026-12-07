@@ -389,7 +389,7 @@ function heroHTML() {
     </div>
     ${hasIncome ? `<div class="hero-progress">
       <div class="bar"><i style="width:${clamp(usedPct, 2, 100)}%"></i></div>
-      <div class="meta"><span>${pct(usedPct)} مستخدم</span>${remaining < 0 ? '<span class="tone-bad">متجاوز بـ ' + num(Math.abs(remaining)) + ' ج.م</span>' : '<span>' + num(remaining) + ' ج.م متاح</span>'}</div>
+      <div class="meta"><span>${pct(usedPct)} مستخدم</span>${remaining < 0 ? '<span style="color:#FFC9C0;font-weight:800">متجاوز بـ ' + num(Math.abs(remaining)) + ' ج.م</span>' : '<span>' + num(remaining) + ' ج.م متاح</span>'}</div>
     </div>` : ''}
   </header>`;
 }
@@ -1764,4 +1764,4 @@ function init() {
       navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err));
     });
   }
-}
+    }
