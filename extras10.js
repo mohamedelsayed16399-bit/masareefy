@@ -59,7 +59,7 @@ function subsDetect() {
 function subsMonthsLabel(n) {
   if (n === 2) return 'شهرين';
   if (n <= 10) return n + ' شهور';
-  return n + ' شهر';
+  return pl(n, 'شهر', 'شهرين', 'شهور', 'شهر');
 }
 
 function subsCountLabel(n) {
