@@ -47,7 +47,7 @@ function openCatsSheet() {
     <div class="card pad" style="margin-bottom:12px">
       <div class="row" style="gap:10px;align-items:flex-start">
         <span style="color:var(--brand)">${ic('sparkles')}</span>
-        <div class="grow"><b class="small">${list.length} بند مخصص</b>
+        <div class="grow"><b class="small">${pl(list.length, 'بند مخصص', 'بندين مخصصين', 'بنود مخصصة', 'بند مخصص')}</b>
           <div class="tiny muted" style="margin-top:3px">البنود المخصصة بتظهر في الإضافة والميزانية والتقارير زي الأساسية بالظبط.</div></div>
       </div>
     </div>
@@ -57,7 +57,7 @@ function openCatsSheet() {
         return `<div class="row" style="gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
           ${ccAvatar(c.icon, c.color)}
           <div class="grow"><div class="small" style="font-weight:700">${esc(c.name)}</div>
-            <div class="tiny muted">${used ? used + ' عملية' : 'لسه مفيش عمليات'}</div></div>
+            <div class="tiny muted">${used ? pl(used, 'عملية', 'عمليتين', 'عمليات', 'عملية') : 'لسه مفيش عمليات'}</div></div>
           ${c.custom
             ? `<button class="link tiny" style="color:var(--danger);font-weight:700" data-act="del-cat" data-id="${c.id}">حذف</button>`
             : `<span class="tiny muted">أساسي</span>`}
@@ -121,7 +121,7 @@ function deleteCustomCat(id) {
   if (!c || !c.custom) return;
   const used = ccUsedCount(id);
   const msg = used
-    ? 'البند ده مستخدم في ' + used + ' عملية. لو حذفته هتتحول لـ«أخرى». نكمل؟'
+    ? 'البند ده مستخدم في ' + pl(used, 'عملية', 'عمليتين', 'عمليات', 'عملية') + '. لو حذفته هتتحول لـ«أخرى». نكمل؟'
     : 'تحذف البند ده؟';
   if (!confirm(msg)) return;
   state.tx.forEach(t => { if (t.cat === id) t.cat = 'other'; });
@@ -145,7 +145,7 @@ render = function () {
     const card = root.querySelector('.card.pad');
     if (!card || card.querySelector('[data-act="open-cats"]')) return;
     const n = customCats().length;
-    card.insertAdjacentHTML('beforeend', `<button class="setting" data-act="open-cats"><span class="ic">${ic('sparkles')}</span><span class="tx"><span class="t1">بنودي</span><span class="t2">${n ? n + ' بند مخصص — زود أو احذف' : 'زود بند خاص بيك زي «مدرسة» أو «حيوانات»'}</span></span><span class="arrow">←</span></button>`);
+    card.insertAdjacentHTML('beforeend', `<button class="setting" data-act="open-cats"><span class="ic">${ic('sparkles')}</span><span class="tx"><span class="t1">بنودي</span><span class="t2">${n ? pl(n, 'بند مخصص', 'بندين مخصصين', 'بنود مخصصة', 'بند مخصص') + ' — زود أو احذف' : 'زود بند خاص بيك زي «مدرسة» أو «حيوانات»'}</span></span><span class="arrow">←</span></button>`);
   } catch (e) { console.error('extras16', e); }
 };
 
