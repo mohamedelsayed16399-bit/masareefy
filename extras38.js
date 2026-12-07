@@ -136,7 +136,7 @@ function x38Plural() {
   const nodes = host.querySelectorAll('.section-head .tiny, .section-head .small');
   for (const el of nodes) {
     const t = el.textContent || '';
-    if (!/\d+ يوم\b/.test(t) || el.dataset.x38p) continue;
+    if (!/\d+ يوم/.test(t) || el.dataset.x38p) continue;
     const fixed = t.replace(/\((\d+) يوم\)/g, function (_, n) {
       const v = Number(n);
       const w = v === 1 ? 'يوم واحد' : (v === 2 ? 'يومين' : (v <= 10 ? v + ' أيام' : v + ' يوم'));
