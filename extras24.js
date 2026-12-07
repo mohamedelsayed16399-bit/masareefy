@@ -100,13 +100,31 @@
     var root = document.getElementById('view');
     if (!root) return;
     if (!on) {
+      var wraps = root.querySelectorAll('span.x51-w');
+      for (var i = 0; i < wraps.length; i++) {
+        var w = wraps[i];
+        if (w.parentNode) w.parentNode.replaceChild(document.createTextNode(w.textContent), w);
+      }
       var old = root.querySelectorAll('.x51-blur');
-      for (var i = 0; i < old.length; i++) old[i].classList.remove('x51-blur');
+      for (var j = 0; j < old.length; j++) old[j].classList.remove('x51-blur');
       return;
     }
     var els = root.querySelectorAll('*');
     for (var k = 0; k < els.length; k++) {
       var el = els[k];
+      if (el.classList.contains('x51-w')) continue;
+      /* نص جوه العنصر نفسه (مش جوه أبنائه): بنلفّه في span يتشوّه بدل ما نشوّه السطر كله */
+      var kids = Array.prototype.slice.call(el.childNodes);
+      for (var n = 0; n < kids.length; n++) {
+        var node = kids[n];
+        if (node.nodeType !== 3) continue;
+        var val = node.nodeValue || '';
+        if (!/\d/.test(val) || !val.trim()) continue;
+        var sp = document.createElement('span');
+        sp.className = 'x51-blur x51-w';
+        sp.textContent = val;
+        el.replaceChild(sp, node);
+      }
       if (el.children.length) continue;
       var t = el.textContent || '';
       if (!/\d/.test(t)) continue;
