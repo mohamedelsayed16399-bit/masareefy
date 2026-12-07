@@ -421,9 +421,9 @@ function insightsFor(key) {
     const projected = Math.round((t.exp / elapsed) * dim);
     const diff = projected - inc;
     if (diff > inc * 0.05) {
-      out.push({ tone: 'bad', icon: 'trend', title: 'بالمعدل ده هتتجاوز دخلك', text: `متوقع تصرف <b>${money(projected)}</b> بنهاية الشهر، أكتر من دخلك بـ <b>${money(diff)}</b>. قلّل مصروف اليوم لـ <b>${money(Math.max((inc - t.exp) / Math.max(dim - elapsed, 1), 0))}</b>.` });
+      out.push({ tone: 'bad', icon: 'trend', title: 'بالمعدل ده هتتجاوز دخلك', text: `متوقع تصرف <b>${money(projected)}</b> بنهاية الشهر، أكتر من دخلك بـ <b>${money(diff)}</b>. ${(inc - t.exp) / Math.max(dim - elapsed, 1) > 0 ? 'قلّل مصروف اليوم لـ <b>' + money((inc - t.exp) / Math.max(dim - elapsed, 1)) + '</b>.' : 'وقّف المصروف غير الضروري النهارده.'}` });
     } else {
-      out.push({ tone: 'good', icon: 'target', title: 'أنت في السليم', text: `بالمعدل الحالي متوقع تصرف <b>${money(projected)}</b> بنهاية الشهر، وفاضل لك <b>${money(Math.round(Math.max(inc - projected, 0)))}</b>.` });
+      out.push({ tone: 'good', icon: 'target', title: 'أنت في السليم', text: `بالمعدل الحالي متوقع تصرف <b>${money(projected)}</b> بنهاية الشهر، ${inc - projected >= 1 ? 'وفاضل لك <b>' + money(Math.round(inc - projected)) + '</b>.' : 'قريب جدًا من دخلك، خلي بالك من المصروف غير الضروري.'}` });
     }
   }
   // أعلى بند
@@ -1764,4 +1764,4 @@ function init() {
       navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err));
     });
   }
-                              }
+                                                                  }
