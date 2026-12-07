@@ -1423,6 +1423,29 @@ function openResetSheet() {
 }
 
 /* ============================ البداية ============================ */
+function seedDemo() {
+  try {
+    const mk = monthKey();
+    const prev = addMonths(mk, -1);
+    const dayOf = (key, d) => key + '-' + String(Math.min(d, daysInMonth(key))).padStart(2, '0');
+    const tx = [];
+    let n = 0;
+    const push = (type, cat, amount, key, d, note) => tx.push({ id: 'demo' + (++n), type, cat, amount, date: dayOf(key, d), note, method: type === 'income' ? 'card' : 'cash' });
+    const today = new Date().getDate();
+    const cur = [['food', 120, 1, 'قهوة وفطار'], ['transport', 80, 1, 'تاكسي'], ['bills', 320, 2, 'نت البيت'], ['shopping', 250, 3, 'هدوم'], ['fun', 90, 4, 'سينما'], ['education', 320, 5, 'كتب'], ['food', 160, 5, 'عزومة'], ['health', 60, 6, 'صيدلية'], ['transport', 45, 7, 'مترو']];
+    cur.forEach(it => { if (it[2] <= today) push('expense', it[0], it[1], mk, it[2], it[3]); });
+    const old = [['food', 300, 5, 'عزومة'], ['transport', 200, 9, 'بنزين'], ['bills', 300, 13, 'كهربا'], ['shopping', 500, 17, 'جزمة'], ['fun', 150, 21, 'خروجة']];
+    old.forEach(it => push('expense', it[0], it[1], prev, it[2], it[3]));
+    push('income', 'salary', 14000, mk, 1, 'راتب الشهر');
+    push('income', 'salary', 14000, prev, 1, 'راتب الشهر');
+    state.tx = tx;
+    if (!(state.settings.income > 0)) state.settings.income = 14000;
+    state.budgets = { food: 3000, transport: 1200, bills: 900, fun: 700, shopping: 1500, health: 600, education: 400 };
+    state.goals = [{ id: 'g-demo', title: 'لابتوب', target: 25000, saved: 8000 }];
+    state.wallets = { cash: { start: 2000 }, card: { start: 5000 } };
+  } catch (e) { }
+}
+
 function openOnboarding() {
   openSheet(`${sheetHeader('أهلًا في مصاريفي', 'تابع فلوسك في دقيقة — بدون حساب وبدون نت')}
     <div class="card pad" style="margin-bottom:14px">
@@ -1436,6 +1459,7 @@ function openOnboarding() {
     <div class="sheet-actions" style="flex-direction:column">
       <button class="btn block" data-act="ob-start">يلا نبدأ</button>
       <button class="btn ghost block" data-act="ob-first-tx">سجّل أول مصروف</button>
+      <button class="btn ghost block" data-act="ob-demo">شوف التطبيق ببيانات تجريبية</button>
     </div>
     <div class="tiny muted" style="text-align:center;margin-top:12px">مفيش تسجيل ومفيش سيرفر — بياناتك على جهازك بس.</div>`);
 }
@@ -1670,6 +1694,16 @@ document.addEventListener('click', (e) => {
       if (val > 0) toast('تمام! حدد ميزانيتك من تبويب الميزانية');
       break;
     }
+    case 'ob-demo': {
+      const val = round2(parseFloat(String($('#obIncome').value).replace(',', '.')));
+      if (val > 0) state.settings.income = val;
+      state.settings.onboarded = true;
+      seedDemo();
+      save(); closeSheet(); month = monthKey(); txnFilter = { q: '', type: 'all', cat: 'all', month: monthKey() };
+      go('home'); render();
+      toast('دي بيانات تجريبية — امسحها من الإعدادات في أي وقت');
+      break;
+    }
     case 'ob-first-tx': {
       const val = round2(parseFloat(String($('#obIncome').value).replace(',', '.')));
       if (val > 0) state.settings.income = val;
@@ -1764,4 +1798,4 @@ function init() {
       navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err));
     });
   }
-    }
+}
