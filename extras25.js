@@ -109,7 +109,7 @@
           '<span class="tamt ' + (t.type === 'income' ? 'ok' : 'danger') + '">' + sign + ' ' + money(t.amount) + '</span></div>';
       }
       var head = todays.length
-        ? '<div class="row" style="justify-content:space-between;align-items:baseline"><b>مصاريف النهاردة</b><span class="tiny muted">' + todays.length + ' عملية</span></div>' +
+        ? '<div class="row" style="justify-content:space-between;align-items:baseline"><b>مصاريف النهاردة</b><span class="tiny muted">' + pl(todays.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') + '</span></div>' +
           '<div class="row" style="justify-content:space-between;margin:6px 0 2px"><span class="tiny muted">اتصرف النهاردة</span><b class="danger">' + money(spent) + '</b></div>' +
           (inc > 0 ? '<div class="row" style="justify-content:space-between;margin-bottom:4px"><span class="tiny muted">دخل النهاردة</span><b class="ok">' + money(inc) + '</b></div>' : '') +
           rows
