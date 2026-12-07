@@ -110,27 +110,37 @@ function x37WeekSheet() {
   const rows = w.days.map(function (x) {
     const cls = 'x37-row' + (x.today ? ' today' : '') + (x.fut ? ' fut' : (x.v ? '' : ' zero'));
     const label = DAYS_AR[x.d.getDay()] + ' ' + x.d.getDate() + (x.today ? ' · النهاردة' : '');
-    return '<div class="' + cls + '"><span class="x37-d">' + label + '</span><span class="x37-v">' + (x.fut ? '—' : money(x.v)) + '</span></div>';
+    const val = x.fut ? 'لسه' : (x.v ? money(x.v) : 'مفيش صرف');
+    return '<div class="' + cls + '"><span class="x37-d">' + label + '</span><span class="x37-v">' + val + '</span></div>';
   }).join('');
   const topTxt = w.top ? (catOf({ cat: w.top[0], type: 'expense' }).name + ' · ' + money(w.top[1])) : 'مفيش صرف';
-  const bigTxt = w.big ? ((w.big.note || catOf(w.big).name) + ' · ' + money(w.big.amount)) : '—';
-  const diffTxt = diff === null ? '—' : (diff > 0 ? 'أعلى بـ ' + money(Math.round(w.cur - w.prev)) : (diff < 0 ? 'أقل بـ ' + money(Math.round(w.prev - w.cur)) : 'زي الأسبوع اللي فات'));
+  const bigTxt = w.big ? ((w.big.note || catOf(w.big).name) + ' · ' + money(w.big.amount)) : 'مفيش عمليات';
+  const diffTxt = (w.prev === 0 && w.cur === 0) ? 'مفيش بيانات للمقارنة'
+    : (w.prev === 0 ? 'أول أسبوع فيه بيانات'
+      : (diff === null ? 'مفيش بيانات للمقارنة'
+        : (diff > 0 ? 'أعلى بـ ' + money(Math.round(w.cur - w.prev)) : (diff < 0 ? 'أقل بـ ' + money(Math.round(w.prev - w.cur)) : 'زي الأسبوع اللي فات'))));
 
   openSheet(sheetHeader('تفاصيل الأسبوع', DAYS_AR[w.start.getDay()] + ' ' + w.start.getDate() + ' — ' + DAYS_AR[w.end.getDay()] + ' ' + w.end.getDate()) +
-    '<div class="card pad" style="margin-bottom:10px">' +
-      '<div class="tiny muted">صرفت الأسبوع ده</div>' +
-      '<div class="row" style="justify-content:space-between;align-items:flex-end;gap:8px;margin-top:4px">' +
-        '<div class="wk-v">' + num(w.cur) + ' <span>ج.م</span></div>' + badge +
-      '</div>' +
-      '<div class="tiny muted" style="margin-top:7px">' + w.count + ' عملية · متوسط ' + money(avg) + ' في اليوم · ' + (w.freeDays === 0 ? 'صرفت كل يوم' : (w.freeDays === 1 ? 'يوم واحد من غير صرف' : w.freeDays + ' أيام من غير صرف')) + '</div>' +
-    '</div>' +
+    (w.cur === 0
+      ? '<div class="card pad" style="margin-bottom:10px">' +
+          '<div class="tiny muted">صرفت الأسبوع ده</div>' +
+          '<div style="font-weight:800;font-size:16px;margin-top:7px">مفيش صرف الأسبوع ده لحد دلوقتي</div>' +
+          '<div class="tiny muted" style="margin-top:6px;line-height:1.5">' + (w.gone > 0 ? 'عدّت ' + (w.gone === 1 ? 'يوم واحد' : (w.gone === 2 ? 'يومين' : w.gone + ' أيام')) + ' من غير أي عملية. ' : '') + 'سجّل أول عملية وهيظهر هنا على طول.</div>' +
+        '</div>'
+      : '<div class="card pad" style="margin-bottom:10px">' +
+          '<div class="tiny muted">صرفت الأسبوع ده</div>' +
+          '<div class="row" style="justify-content:space-between;align-items:flex-end;gap:8px;margin-top:4px">' +
+            '<div class="wk-v">' + num(w.cur) + ' <span>ج.م</span></div>' + badge +
+          '</div>' +
+          '<div class="tiny muted" style="margin-top:7px">' + w.count + ' عملية · متوسط ' + money(avg) + ' في اليوم · ' + (w.freeDays === 0 ? 'صرفت كل يوم' : (w.freeDays === 1 ? 'يوم واحد من غير صرف' : w.freeDays + ' أيام من غير صرف')) + '</div>' +
+        '</div>') +
     '<div class="tiny muted" style="font-weight:700;margin:12px 2px 6px">يوم بيوم</div>' +
     '<div class="card pad">' + rows + '</div>' +
     '<div class="tiny muted" style="font-weight:700;margin:14px 2px 6px">الخلاصة</div>' +
     '<div class="card pad">' +
       '<div class="x37-kv"><span class="k">أكتر بند</span><span class="v">' + esc(topTxt) + '</span></div>' +
       '<div class="x37-kv"><span class="k">أكبر عملية</span><span class="v">' + esc(bigTxt) + '</span></div>' +
-      '<div class="x37-kv"><span class="k">الأسبوع اللي فات</span><span class="v">' + money(w.prev) + '</span></div>' +
+      '<div class="x37-kv"><span class="k">الأسبوع اللي فات</span><span class="v">' + (w.prev ? money(w.prev) : 'مفيش صرف') + '</span></div>' +
       '<div class="x37-kv"><span class="k">الفرق</span><span class="v">' + esc(diffTxt) + '</span></div>' +
       '<div class="x37-kv"><span class="k">فاضل في الأسبوع</span><span class="v">' + (function(n){ return n === 0 ? 'خلص' : (n === 1 ? 'يوم واحد' : (n === 2 ? 'يومين' : n + ' أيام')); })(Math.max(7 - w.gone, 0)) + '</span></div>' +
     '</div>' +
