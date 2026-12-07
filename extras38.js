@@ -135,12 +135,22 @@ function x38Plural() {
   if (!host) return;
   const nodes = host.querySelectorAll('.footer-note, .section-head .tiny, .section-head .small, .tiny');
   for (const el of nodes) {
-    const t = el.textContent || '';
-    if (!/\d+ يوم/.test(t) || el.dataset.x38p) continue;
-    const fixed = t.replace(/\((\d+) يوم\)/g, function (_, n) {
+    let t = el.textContent || '';
+    if (el.dataset.x38p) continue;
+    let fixed = t;
+    /* «(7 يوم)» → «(7 أيام)» */
+    fixed = fixed.replace(/\((\d+) يوم\)/g, function (_, n) {
       const v = Number(n);
       const w = v === 1 ? 'يوم واحد' : (v === 2 ? 'يومين' : (v <= 10 ? v + ' أيام' : v + ' يوم'));
       return '(' + w + ')';
+    });
+    /* «▲▼ مقارنة...» → «مقارنة...» */
+    fixed = fixed.replace(/^[\u25B2\u25BC\u25B4\u25BE\s]+(?=مقارنة)/, '');
+    /* «1 بند بحد» → «بند واحد بحد» */
+    fixed = fixed.replace(/^(\d+)\s+بند\s+بحد$/, function (_, n) {
+      const v = Number(n);
+      const w = v === 1 ? 'بند واحد بحد' : (v === 2 ? 'بندين بحد' : (v <= 10 ? v + ' بنود بحد' : v + ' بند بحد'));
+      return w;
     });
     if (fixed !== t) { el.dataset.x38p = '1'; el.textContent = fixed; }
   }
