@@ -123,8 +123,8 @@
       openSheet(sheetHeader('ملخص الشهر', 'انسخ النص ده يدوي') +
         '<textarea id="x54ta" class="input" rows="8" style="height:auto;min-height:180px;line-height:1.7;text-align:right" readonly></textarea>' +
         '<div id="x69foot" style="position:sticky;bottom:0;background:var(--bg-2,#f7f7f7);padding-top:8px;padding-bottom:6px">' +
-        '<div id="x68hint" class="tiny" style="margin-bottom:6px;color:var(--accent,#0a7);line-height:1.4" hidden>مرّر لتحت تشوف الباقي</div>' +
-        (waOk ? '<a class="btn" id="x69wa" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;text-decoration:none" href="https://wa.me/?text=' + enc + '">ابعته على واتساب</a>' : '') +
+        '<div id="x68hint" class="tiny" style="margin-bottom:6px;color:var(--accent,#0a7);line-height:1.4;visibility:hidden">مرّر لتحت تشوف الباقي</div>' +
+        (waOk ? '<a class="btn" id="x69wa" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;text-decoration:none" href="https://wa.me/?text=' + enc + '">ابعتها على واتساب</a>' : '') +
         '<button class="btn ghost" id="x68sel" style="width:100%;min-height:44px;margin-top:8px">تحديد النص كله</button>' +
         '</div>',
         { onOpen: function (sheet) {
@@ -148,12 +148,7 @@
             var sb = sheet.querySelector('#x68sel');
             if (sb) sb.addEventListener('click', function () { try { ta.focus(); ta.setSelectionRange(0, ta.value.length); } catch (e) { } });
             var hint = sheet.querySelector('#x68hint');
-            var fits = 0;
-            function chk() {
-              if (!hint || fits > 8) return;
-              var more = ta.scrollHeight > ta.clientHeight + 4 && ta.scrollTop + ta.clientHeight < ta.scrollHeight - 4;
-              if (hint.hidden === more) { hint.hidden = !more; fits++; fit(); setTimeout(chk, 60); }
-            }
+            function chk() { if (!hint) return; var more = ta.scrollHeight > ta.clientHeight + 4 && ta.scrollTop + ta.clientHeight < ta.scrollHeight - 4; hint.style.visibility = more ? 'visible' : 'hidden'; }
             ta.addEventListener('scroll', chk);
             fit();
             setTimeout(function () { fit(); chk(); }, 150);
@@ -184,6 +179,61 @@
     } catch (e) {}
   }
 
+  /* فيتشر: نسخ أرقام البنود كنص جاهز للمشاركة */
+  function catsText() {
+    try {
+      if (typeof state === 'undefined' || typeof EXPENSE_CATS === 'undefined') return '';
+      var key = (typeof month !== 'undefined' && month) ? month : monthKey();
+      var lines = ['أرقام بنود ' + monthLabel(key)];
+      var tot = 0, totB = 0, n = 0;
+      for (var i = 0; i < EXPENSE_CATS.length; i++) {
+        var c = EXPENSE_CATS[i];
+        var sp = 0;
+        for (var j = 0; j < state.tx.length; j++) {
+          var t = state.tx[j];
+          if (t.type === 'expense' && t.cat === c.id && String(t.date).slice(0, 7) === key) sp += t.amount;
+        }
+        var b = (state.budgets && state.budgets[c.id]) || 0;
+        if (sp <= 0 && b <= 0) continue;
+        n++;
+        tot += sp; totB += b;
+        var line = c.name + ': صرفت ' + money(sp);
+        if (b > 0) line += ' من ' + money(b) + ' — فاضل ' + money(Math.max(b - sp, 0));
+        lines.push(line);
+      }
+      if (!n) return '';
+      lines.push('', 'الإجمالي: ' + money(tot) + (totB > 0 ? ' من ' + money(totB) : ''));
+      lines.push('', '— من تطبيق مصاريفي');
+      return lines.join('\n');
+    } catch (e) { return ''; }
+  }
+  function catsCard() {
+    try {
+      if (typeof view === 'undefined' || view !== 'budget') return;
+      var page = document.querySelector('#view .page');
+      if (!page) return;
+      if (document.getElementById('x71-cats')) return;
+      if (!catsText()) return;
+      var box = document.createElement('section');
+      box.className = 'section';
+      box.id = 'x71-cats';
+      box.innerHTML = '<div class="card pad"><div class="tiny muted" style="margin-bottom:8px">أرقام البنود كنص جاهز للواتساب</div>' +
+        '<button class="btn ghost" style="width:100%;min-height:44px" data-act="x71-copycats">انسخ أرقام البنود</button></div>';
+      page.appendChild(box);
+    } catch (e) { }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-act="x71-copycats"]') : null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var txt = catsText();
+    if (!txt) { _toast('مفيش أرقام بنود الشهر ده'); return; }
+    copyText(txt).then(function () { _toast('اتنسخ — الصقه في أي مكان'); }, function () {
+      _toast('مقدرتش أنسخ تلقائي — النص جوه الشيت');
+      showSummaryFallback(txt);
+    });
+  }, true);
+
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-act="x54-copy"]') : null;
     if (!b) return;
@@ -202,6 +252,7 @@
     requestAnimationFrame(function () {
       pending = false;
       try { copyCard(); } catch (e) {}
+      try { catsCard(); } catch (e) {}
       try { numericInputs(); } catch (e) {}
     });
   }
