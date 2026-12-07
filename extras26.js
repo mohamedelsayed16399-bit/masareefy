@@ -72,7 +72,7 @@
       if (typeof view === 'undefined' || view !== 'reports') return;
       var page = document.querySelector('#view .page');
       if (!page) return;
-      var cur = monthKey();
+      var cur = (typeof month !== 'undefined' && month) ? month : monthKey(); /* x57: اتبع الشهر المعروض */
       var p = cur.split('-').map(Number);
       var prev = (p[1] === 1 ? (p[0] - 1) + '-12' : p[0] + '-' + String(p[1] - 1).padStart(2, '0'));
       var now = new Date();
