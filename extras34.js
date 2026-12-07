@@ -32,7 +32,7 @@ function x34CompareNote() {
   const head = sh.querySelector('.sheet-head') || sh.firstElementChild;
   if (!head) return;
   const note = `<div class="tiny" data-x34="cmp" style="margin:0 0 10px;padding:8px 10px;border-radius:10px;background:var(--bg-2);color:var(--ink)">
-    ${monthLabel(monthKey())} لسه شغال (${daysElapsed(monthKey())} يوم من ${daysInMonth(monthKey())}) — المقارنة مع شهر كامل هتبان دايمًا أقل، خد بالك.</div>`;
+    ${monthLabel(monthKey())} لسه شغال (${pl(daysElapsed(monthKey()), 'يوم', 'يومين', 'أيام', 'يوم')} من ${daysInMonth(monthKey())}) — المقارنة مع شهر كامل هتبان دايمًا أقل، خد بالك.</div>`;
   head.insertAdjacentHTML('afterend', note);
 }
 
