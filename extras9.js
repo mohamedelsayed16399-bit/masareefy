@@ -76,7 +76,7 @@ function rs9Preview(parsed) {
   const sameIds = parsed.tx.filter(t => state.tx.some(c => c.id === t.id)).length;
   openSheet(`${sheetHeader('استرجاع نسخة احتياطية', 'راجع الملف قبل ما نغيّر بياناتك')}
     <div class="card pad" style="margin-bottom:12px">
-      ${rs9Row('عدد العمليات', rs9Count(s.count, 'عملية', 'عمليات'))}
+      ${rs9Row('عدد العمليات', pl(s.count, 'عملية', 'عمليتين', 'عمليات', 'عملية'))}
       ${rs9Row('من تاريخ', s.from)}
       ${rs9Row('إلى تاريخ', s.to)}
       ${rs9Row('إجمالي الدخل', rs9Money(s.inc))}
@@ -85,10 +85,10 @@ function rs9Preview(parsed) {
       ${rs9Row('المحافظ والميزانية', s.wallets + ' محفظة · ' + s.budgets + ' ميزانية')}
       ${rs9Row('تاريخ النسخة', whenTxt)}
       <div class="row" style="justify-content:space-between;gap:10px;padding:7px 0">
-        <span class="small muted">بياناتك الحالية</span><b class="small">${rs9Count(state.tx.length, 'عملية', 'عمليات')}</b></div>
+        <span class="small muted">بياناتك الحالية</span><b class="small">${pl(state.tx.length, 'عملية', 'عمليتين', 'عمليات', 'عملية')}</b></div>
     </div>
-    ${s.bad ? `<div class="card pad" style="margin-bottom:12px"><div class="small tone-bad">${s.bad} عملية في الملف ناقصة أو غير صالحة وهتتجاهل.</div></div>` : ''}
-    ${sameIds ? `<div class="card pad" style="margin-bottom:12px"><div class="tiny muted">${sameIds} عملية موجودة عندك بالفعل — الدمج مش هيكررها.</div></div>` : ''}
+    ${s.bad ? `<div class="card pad" style="margin-bottom:12px"><div class="small tone-bad">${pl(s.bad, 'عملية', 'عمليتين', 'عمليات', 'عملية')} في الملف ناقصة أو غير صالحة وهتتجاهل.</div></div>` : ''}
+    ${sameIds ? `<div class="card pad" style="margin-bottom:12px"><div class="tiny muted">${pl(sameIds, 'عملية', 'عمليتين', 'عمليات', 'عملية')} موجودة عندك بالفعل — الدمج مش هيكررها.</div></div>` : ''}
     <div class="card pad" style="margin-bottom:12px">
       <div class="small" style="font-weight:700;margin-bottom:4px">إيه اللي هيحصل؟</div>
       <div class="tiny muted">«استبدال» بيمسح بياناتك الحالية ويحط اللي في الملف. «دمج» بيضيف عمليات الملف الجديدة بس ويسيب بياناتك زي ما هي. إلغاء مش بيغيّر حاجة.</div>
@@ -150,7 +150,7 @@ function rs9Apply(mode) {
     if (state.settings && typeof state.settings === 'object') state.settings.lastBackupAt = Date.now();
     save(); applyTheme(); render(); closeSheet();
     const msg = mode === 'replace'
-      ? 'تم الاسترجاع: ' + state.tx.length + ' عملية'
+      ? 'تم الاسترجاع: ' + pl(state.tx.length, 'عملية', 'عمليتين', 'عمليات', 'عملية')
       : 'تم الدمج: +' + (RS9.added || 0) + ' عملية (الإجمالي ' + state.tx.length + ')';
     toast(msg);
     RS9 = null;
