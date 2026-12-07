@@ -67,12 +67,40 @@
         }
       }
       var top = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).slice(0, 3);
-      var lines = ['ملخص ' + monthLabel(mk), 'الدخل: ' + money(inc), 'المصروف: ' + money(exp), 'المتبقي: ' + money(inc - exp)];
-      if (top.length) {
-        lines.push('أكبر البنود:');
-        for (var k = 0; k < top.length; k++) lines.push('• ' + top[k] + ' — ' + money(byCat[top[k]]));
+      if (!state.tx.length || (exp === 0 && inc === 0)) {
+        return 'ملخص ' + monthLabel(mk) + '\n\nمفيش عمليات متسجلة في الشهر ده لسه.\n\n— من تطبيق مصاريفي';
       }
-      lines.push('— من تطبيق مصاريفي');
+      /* مقارنة بالشهر اللي فات */
+      var prevKey = addMonths(mk, -1);
+      var prevExp = 0;
+      for (var j = 0; j < state.tx.length; j++) {
+        var tj = state.tx[j];
+        if (tj.type !== 'expense') continue;
+        if (monthOf(tj.date) !== prevKey) continue;
+        prevExp += Number(tj.amount) || 0;
+      }
+      var lines = ['ملخص ' + monthLabel(mk), ''];
+      lines.push('المصروف: ' + money(exp));
+      if (inc > 0) lines.push('الدخل: ' + money(inc));
+      if (inc > 0) lines.push('المتبقي: ' + money(inc - exp));
+      if (top.length) {
+        lines.push('', 'أكبر ' + pl(top.length, 'بند', 'بندين', 'بنود', 'بند') + ' من المصروف:');
+        for (var k = 0; k < top.length; k++) {
+          var v = byCat[top[k]];
+          lines.push((k + 1) + ') ' + top[k] + ': ' + money(v) + ' (' + pct((v / exp) * 100) + ')');
+        }
+      }
+      if (prevExp > 0 && exp > 0) {
+        var diff = ((exp - prevExp) / prevExp) * 100;
+        var dTxt;
+        if (Math.abs(diff) < 0.5) dTxt = 'زي ' + monthLabel(prevKey) + ' بالظبط';
+        else if (diff > 0) dTxt = 'أكتر بـ ' + pct(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
+        else dTxt = 'أقل بـ ' + pct(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
+        lines.push('', 'المقارنة: ' + dTxt + ' (' + monthLabel(prevKey) + ': ' + money(prevExp) + ')');
+      } else if (exp > 0) {
+        lines.push('', 'مفيش بيانات لشهر ' + monthLabel(prevKey) + ' أقارن بيها.');
+      }
+      lines.push('', '— من تطبيق مصاريفي');
       return lines.join('\n');
     } catch (e) { return ''; }
   }
