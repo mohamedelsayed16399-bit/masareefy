@@ -52,7 +52,7 @@
   /* 3) زر نسخ ملخص الشهر كنص جاهز للمشاركة */
   function summaryText() {
     try {
-      var mk = monthKey();
+      var mk = (typeof month !== 'undefined' && month) ? month : monthKey(); /* x57: الشهر المعروض */
       var inc = 0, exp = 0, byCat = {};
       for (var i = 0; i < state.tx.length; i++) {
         var t = state.tx[i];
@@ -101,7 +101,7 @@
         else page.appendChild(box);
       }
       box.innerHTML = '<div class="card pad"><div class="tiny muted" style="margin-bottom:8px">ملخص الشهر كنص جاهز للواتساب أو أي مكان</div>' +
-        '<button class="btn ghost x54-copy" data-act="x54-copy">انسخ ملخص ' + monthLabel(monthKey()) + '</button></div>';
+        '<button class="btn ghost x54-copy" data-act="x54-copy">انسخ ملخص ' + monthLabel((typeof month !== 'undefined' && month) ? month : monthKey()) + '</button></div>';
     } catch (e) {}
   }
 
