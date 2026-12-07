@@ -151,7 +151,7 @@ function rs9Apply(mode) {
     save(); applyTheme(); render(); closeSheet();
     const msg = mode === 'replace'
       ? 'تم الاسترجاع: ' + pl(state.tx.length, 'عملية', 'عمليتين', 'عمليات', 'عملية')
-      : 'تم الدمج: +' + (RS9.added || 0) + ' عملية (الإجمالي ' + state.tx.length + ')';
+      : 'تم الدمج: +' + pl(RS9.added || 0, 'عملية', 'عمليتين', 'عمليات', 'عملية') + ' (الإجمالي ' + state.tx.length + ')';
     toast(msg);
     RS9 = null;
     return { ok: true, mode, before, after: state.tx.length };
@@ -215,7 +215,7 @@ function exportCSVMonth(key) {
   ]);
   const csv = '\uFEFF' + [head, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\r\n');
   download('masareefy-' + k + '.csv', csv, 'text/csv;charset=utf-8');
-  toast('تم تصدير ' + list.length + ' عملية — ' + monthLabel(k));
+  toast('تم تصدير ' + pl(list.length, 'عملية', 'عمليتين', 'عمليات', 'عملية') + ' — ' + monthLabel(k));
   return list.length;
 }
 
