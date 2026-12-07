@@ -83,7 +83,12 @@ function x40ParseShare(raw) {
     .replace(/\s+/g, ' ')
     .trim();
   note = note.replace(/^[\s\-–—·]+|[\s\-–—·]+$/g, '');
-  if (note.length > 60) note = note.slice(0, 57).trim() + '…';
+  if (note.length > 60) {
+    let cut = note.slice(0, 57);
+    const sp = cut.lastIndexOf(' ');
+    if (sp > 30) cut = cut.slice(0, sp);
+    note = cut.replace(/[\s,،\-–—·]+$/, '') + '…';
+  }
   return { amount: amount, note: note };
 }
 
@@ -144,6 +149,49 @@ function x40ReadShare() {
   return x40ShareData;
 }
 
+/* بيحط شريط «من المشاركة» وخانة وصف قصيرة في شيت العملية.
+   بيتنادى بعد كل رسم للشيت عشان مايختفيش لو المستخدم غيّر البند. */
+function x40DecorateSheet() {
+  const d = x40ShareData;
+  if (!d) return;
+  const body = document.getElementById('sheetBody');
+  if (!body || !document.getElementById('fAmount')) return;
+
+  /* القيمة الحالية من الشيت نفسه، عشان تعديل المستخدم مايضيعش مع إعادة الرسم */
+  const noteVal = (typeof sheetForm === 'object' && sheetForm && sheetForm.note) || d.note || '';
+  d.note = noteVal;
+
+  if (!body.querySelector('.x40-share')) {
+    const div = document.createElement('div');
+    div.className = 'x40-share';
+    div.innerHTML = ic('share') + '<span class="x40-t">' + esc(noteVal || 'من المشاركة') + '</span>';
+    const seg = body.querySelector('.seg');
+    if (seg) seg.parentNode.insertBefore(div, seg); else body.insertBefore(div, body.firstChild);
+  } else {
+    const t = body.querySelector('.x40-share .x40-t');
+    if (t) t.textContent = noteVal || 'من المشاركة';
+  }
+
+  if (noteVal && !document.getElementById('x40note')) {
+    const html = '<div class="field" id="x40noteField">' +
+      '<label for="x40note">الوصف من المشاركة</label>' +
+      '<input id="x40note" class="input" type="text" maxlength="60" autocomplete="off" value="' + esc(noteVal) + '">' +
+      '</div>';
+    const anchor = body.querySelector('.amount-field') || body.querySelector('.seg');
+    if (anchor) anchor.insertAdjacentHTML('afterend', html); else body.insertAdjacentHTML('beforeend', html);
+  }
+
+  const inp = document.getElementById('x40note');
+  if (inp && !inp.dataset.x40bound) {
+    inp.dataset.x40bound = '1';
+    inp.addEventListener('input', () => {
+      const f = document.getElementById('fNote');
+      if (f) f.value = inp.value;
+      if (typeof sheetForm === 'object' && sheetForm) sheetForm.note = inp.value;
+    });
+  }
+}
+
 /* بيرسم شاشة العملية الجديدة من بيانات المشاركة. بترجع false لو مفيش مشاركة */
 function x40PaintShare() {
   const d = x40ReadShare();
@@ -161,27 +209,16 @@ function x40PaintShare() {
     if (d.note) sheetForm.note = d.note;
     if (typeof renderTxSheet === 'function') renderTxSheet();
 
-    /* الملاحظة ساعات بتكون مخفية في الإضافة السريعة — نفتحها لما تيجي من مشاركة */
-    if (d.note) {
-      const all = document.getElementById('qaAll');
-      if (all) all.hidden = false;
-      const nf = document.getElementById('fNote');
-      if (nf) nf.value = d.note;
-    }
+    /* خانة الملاحظة المخفية لازم تبقى متزامنة مع الوصف الجاي من المشاركة */
+    const nf0 = document.getElementById('fNote');
+    if (nf0 && d.note) nf0.value = d.note;
+
+    x40DecorateSheet();
+
     const af = document.getElementById('fAmount');
     if (af) {
       if (!d.amount) { try { af.focus({ preventScroll: true }); } catch (e) {} }
       else { try { af.blur(); } catch (e) {} }
-    }
-
-    /* شريط صغير يقول إن اللي في الشاشة جاي من المشاركة */
-    const body = document.getElementById('sheetBody');
-    if (body && !body.querySelector('.x40-share')) {
-      const div = document.createElement('div');
-      div.className = 'x40-share';
-      div.innerHTML = ic('share') + '<span class="x40-t">جاي من المشاركة: ' + esc(d.note || d.raw.slice(0, 60)) + '</span>';
-      const seg = body.querySelector('.seg');
-      if (seg) seg.parentNode.insertBefore(div, seg); else body.insertBefore(div, body.firstChild);
     }
 
     if (!x40ShareDone && typeof toast === 'function') {
@@ -570,6 +607,12 @@ if (typeof document !== 'undefined') {
   render = function () {
     x40Render();
     try { x40AfterRender(); } catch (e) { console.error('x40 render', e); }
+  };
+
+  const x40RenderTxSheet = renderTxSheet;
+  renderTxSheet = function () {
+    x40RenderTxSheet();
+    try { x40DecorateSheet(); } catch (e) { console.error('x40 sheet', e); }
   };
 
   document.addEventListener('click', (e) => {
