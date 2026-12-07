@@ -118,34 +118,52 @@
   /* لو النسخ فشل (متصفح منع الكليبورد) — نعرض النص في شيت يتحدد كله */
   function showSummaryFallback(txt) {
     try {
+      var enc = encodeURIComponent(txt);
+      var waOk = enc.length <= 3000;
       openSheet(sheetHeader('ملخص الشهر', 'انسخ النص ده يدوي') +
-        '<textarea id="x54ta" class="input" rows="12" style="height:auto;min-height:220px;line-height:1.7;text-align:right" readonly></textarea>' +
-        '<div id="x68hint" class="tiny" style="margin-top:6px;color:var(--accent,#0a7)" hidden>النص أطول من الصندوق: مرّر لتحت تشوف باقيه.</div>' +
-        '<a class="btn" id="x69wa" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:8px;text-decoration:none" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">ابعته على واتساب</a>' +
+        '<textarea id="x54ta" class="input" rows="8" style="height:auto;min-height:180px;line-height:1.7;text-align:right" readonly></textarea>' +
+        '<div id="x69foot" style="position:sticky;bottom:0;background:var(--bg-2,#f7f7f7);padding-top:8px;padding-bottom:6px">' +
+        '<div id="x68hint" class="tiny" style="margin-bottom:6px;color:var(--accent,#0a7)" hidden>النص أطول من الصندوق: مرّر جوه الصندوق لتحت تشوف باقيه.</div>' +
+        (waOk ? '<a class="btn" id="x69wa" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;text-decoration:none" href="https://wa.me/?text=' + enc + '">ابعته على واتساب</a>' : '') +
         '<button class="btn ghost" id="x68sel" style="width:100%;min-height:44px;margin-top:8px">تحديد النص كله</button>' +
-        '<div class="tiny muted" style="margin-top:8px">بعد التحديد اضغط «نسخ».</div>',
+        '<div class="tiny muted" style="margin-top:8px">بعد التحديد اضغط «نسخ».</div>' +
+        '</div>',
         { onOpen: function (sheet) {
             var ta = sheet.querySelector('#x54ta');
             if (!ta) return;
             ta.value = txt;
             ta.style.boxShadow = 'inset 0 -22px 14px -14px rgba(0,0,0,.6)';
+            var foot = sheet.querySelector('#x69foot');
+            function fit() {
+              try {
+                ta.style.height = 'auto';
+                var need = ta.scrollHeight + 2;
+                var top = ta.getBoundingClientRect().top;
+                var sh = sheet.getBoundingClientRect();
+                var footH = foot ? foot.getBoundingClientRect().height : 120;
+                var avail = Math.max(150, Math.round(sh.bottom - top - footH - 12));
+                ta.style.height = Math.min(need, avail) + 'px';
+              } catch (e) { }
+            }
             var sb = sheet.querySelector('#x68sel');
             if (sb) sb.addEventListener('click', function () { try { ta.focus(); ta.setSelectionRange(0, ta.value.length); } catch (e) { } });
             var hint = sheet.querySelector('#x68hint');
             function chk() { if (hint) hint.hidden = !(ta.scrollHeight > ta.clientHeight + 4 && ta.scrollTop + ta.clientHeight < ta.scrollHeight - 4); }
             ta.addEventListener('scroll', chk);
-            setTimeout(chk, 150);
+            fit();
+            setTimeout(function () { fit(); chk(); }, 150);
             setTimeout(function () {
               try {
                 ta.focus();
                 ta.setSelectionRange(0, ta.value.length);
                 ta.scrollTop = 0;
               } catch (e) { }
-              requestAnimationFrame(function () { try { ta.scrollTop = 0; ta.scrollLeft = 0; } catch (e) { } });
+              requestAnimationFrame(function () { try { fit(); chk(); ta.scrollTop = 0; ta.scrollLeft = 0; } catch (e) { } });
             }, 80);
           } });
     } catch (e) { }
   }
+  try { window.__x54fb = showSummaryFallback; } catch (e) { }
   function copyCard() {
     try {
       if (typeof view === 'undefined' || view !== 'reports') return;
