@@ -156,7 +156,30 @@ function x38Plural() {
   }
 }
 
-/* ============ 5) ربط ============ */
+/* ============ 5) زرار واحد للفعل الواحد: شيل تكرار أزرار الهيدر مع الحالة الفاضية ============ */
+function x38Dedupe() {
+  const host = document.getElementById('view');
+  if (!host) return;
+  const secs = host.querySelectorAll('.section');
+  for (const sec of secs) {
+    if (sec.dataset.x38d) continue;
+    const empties = [...sec.querySelectorAll('.empty')];
+    if (!empties.length) continue;
+    sec.dataset.x38d = '1';
+    const emptyActs = new Set();
+    for (const e of empties) {
+      for (const b of e.querySelectorAll('[data-act]')) emptyActs.add(b.getAttribute('data-act'));
+    }
+    for (const b of sec.querySelectorAll('.section-head [data-act]')) {
+      if (emptyActs.has(b.getAttribute('data-act'))) b.remove();
+    }
+  }
+  /* «توزيع تلقائي» موجود أعلى صفحة الميزانية، فمش لازم يتكرر جوّه الحالة الفاضية */
+  const dupSmart = host.querySelector('.empty [data-act="smart-budget"]');
+  if (dupSmart && host.querySelector('.row [data-act="smart-budget"]')) dupSmart.remove();
+}
+
+/* ============ 6) ربط ============ */
 function x38Watch() {
   const host = document.getElementById('view');
   if (!host || host.dataset.x38w) return;
@@ -171,6 +194,7 @@ function x38Sweep() {
   try { x38BudgetPcts(); } catch (e) { }
   try { x38Forecast(); } catch (e) { }
   try { x38Plural(); } catch (e) { }
+  try { x38Dedupe(); } catch (e) { }
   try { x38Watch(); } catch (e) { }
 }
 
