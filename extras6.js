@@ -50,16 +50,16 @@ function openRangeSheet() {
       <button class="chip" data-act="tr-preset" data-v="m0">الشهر ده</button>
       <button class="chip" data-act="tr-preset" data-v="m1">الشهر اللي فات</button>
     </div>
-    <div class="row-2">
-      <div class="field"><label for="trFrom">من تاريخ</label>
-        <input id="trFrom" class="input" type="date" value="${esc(r.from || '')}" max="${todayStr()}"></div>
-      <div class="field"><label for="trTo">إلى تاريخ</label>
-        <input id="trTo" class="input" type="date" value="${esc(r.to || '')}" max="${todayStr()}"></div>
+    <div class="row-2" style="flex-wrap:wrap">
+      <div class="field" style="min-width:0;flex:1 1 120px"><label for="trFrom">من تاريخ</label>
+        <input id="trFrom" class="input" type="date" style="min-width:0;width:100%" value="${esc(r.from || '')}" max="${todayStr()}"></div>
+      <div class="field" style="min-width:0;flex:1 1 120px"><label for="trTo">إلى تاريخ</label>
+        <input id="trTo" class="input" type="date" style="min-width:0;width:100%" value="${esc(r.to || '')}" max="${todayStr()}"></div>
     </div>
-    <div class="row-2">
-      <div class="field"><label for="trMin">من مبلغ</label>
+    <div class="row-2" style="flex-wrap:wrap">
+      <div class="field" style="min-width:0;flex:1 1 120px"><label for="trMin">من مبلغ</label>
         <input id="trMin" class="input" type="text" inputmode="decimal" placeholder="مثال: 100" value="${esc(String(r.min === '' ? '' : r.min))}"></div>
-      <div class="field"><label for="trMax">لـ مبلغ</label>
+      <div class="field" style="min-width:0;flex:1 1 120px"><label for="trMax">لـ مبلغ</label>
         <input id="trMax" class="input" type="text" inputmode="decimal" placeholder="مثال: 500" value="${esc(String(r.max === '' ? '' : r.max))}"></div>
     </div>
     <div class="tiny muted" style="margin:2px 2px 12px">الفلتر بيدوّر في كل الشهور — لو عايز ترجع لشهر واحد امسح الفلتر.</div>
