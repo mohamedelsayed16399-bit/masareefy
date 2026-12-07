@@ -1218,7 +1218,7 @@ function openWalletsSheet() {
       </div>
       <div class="tiny muted" style="margin-top:5px">ابتدائي ${money(start)} · دخل الشهر ${num(flow.inc)} · مصروفه ${num(flow.exp)}</div>
       <div class="row" style="gap:6px;margin-top:9px;align-items:center">
-        <input class="input" data-wallet-start="${m.id}" inputmode="decimal" placeholder="الرصيد الابتدائي" value="${start || ''}" style="flex:1;padding:8px 10px;font-size:13px">
+        <input class="input" data-wallet-start="${m.id}" inputmode="decimal" placeholder="الرصيد الابتدائي" value="${start || ''}" style="flex:1;min-width:0;min-height:44px;padding:10px;font-size:13px">
         <button class="btn ghost" data-act="save-wallet" data-id="${m.id}" style="padding:8px 12px;font-size:12px">حفظ</button>
       </div>
     </div>`;
@@ -1649,15 +1649,15 @@ function openCompareSheet() {
   const up = rows.filter(r => r.d > 0)[0];
   const down = rows.filter(r => r.d < 0).sort((x, y) => x.d - y.d)[0];
   const monthPick = (which) => `<div class="row" style="gap:6px;align-items:center;justify-content:space-between">
-      <button class="icon-btn" style="background:var(--bg-2);color:var(--ink);border-color:var(--line);width:30px;height:30px" data-act="cmp-move" data-w="${which}" data-d="-1" aria-label="الشهر السابق">‹</button>
-      <b class="small" style="flex:1;text-align:center">${monthLabel(m[which])}</b>
-      <button class="icon-btn" style="background:var(--bg-2);color:var(--ink);border-color:var(--line);width:30px;height:30px" data-act="cmp-move" data-w="${which}" data-d="1" aria-label="الشهر التالي" ${m[which] >= monthKey() ? 'disabled' : ''}>›</button>
+      <button class="icon-btn" style="background:var(--bg-2);color:var(--ink);border-color:var(--line);width:38px;height:44px;flex:none" data-act="cmp-move" data-w="${which}" data-d="-1" aria-label="الشهر السابق">‹</button>
+      <b class="small" style="flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${monthLabel(m[which])}</b>
+      <button class="icon-btn" style="background:var(--bg-2);color:var(--ink);border-color:var(--line);width:38px;height:44px;flex:none" data-act="cmp-move" data-w="${which}" data-d="1" aria-label="الشهر التالي" ${m[which] >= monthKey() ? 'disabled' : ''}>›</button>
     </div>`;
   openSheet(`${sheetHeader('قارن شهرين', 'المقارنة بين مصاريف الشهرين')}
     <div class="card pad" style="margin-bottom:12px">
-      <div class="row" style="gap:10px">
-        <div style="flex:1"><div class="tiny muted" style="margin-bottom:4px">الشهر الأول</div>${monthPick('a')}</div>
-        <div style="flex:1"><div class="tiny muted" style="margin-bottom:4px">الشهر التاني</div>${monthPick('b')}</div>
+      <div class="row" style="gap:10px;flex-wrap:wrap">
+        <div style="flex:1 1 130px;min-width:0"><div class="tiny muted" style="margin-bottom:4px">الشهر الأول</div>${monthPick('a')}</div>
+        <div style="flex:1 1 130px;min-width:0"><div class="tiny muted" style="margin-bottom:4px">الشهر التاني</div>${monthPick('b')}</div>
       </div>
     </div>
     <div class="stat-grid" style="margin-bottom:12px">
@@ -1812,4 +1812,4 @@ if (pinStoredRaw()) {
 } else {
   appBooted = true;
   _initCore9();
-}
+                 }
