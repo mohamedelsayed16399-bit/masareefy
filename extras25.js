@@ -13,7 +13,7 @@
     '.x52-acts .icon-btn{min-width:44px;min-height:44px}',
     '.x52-today .trow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}',
     '.x52-today .trow:last-of-type{border-bottom:0}',
-    '.x52-today .tname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.x52-today .tname{min-width:0;overflow:visible;white-space:normal;overflow-wrap:anywhere;line-height:1.5}',
     '.x52-today .tamt{white-space:nowrap;font-weight:800}',
     '.x52-today .more{width:100%;margin-top:10px;min-height:44px}',
     '.vv,.wk-v,.stat .v,.budget-total b{white-space:nowrap}'
@@ -36,7 +36,7 @@
   } catch (e) {}
 
   /* 2) الأرقام الكبيرة: تصغير لحد ما الرقم يدخل جوه مكانه (بالقياس مش بعدد الحروف) */
-  var FIT = ['.hero-balance .amount', '.vv', '.stat .v', '.budget-total b', '.wk-v', '.x52-today .tamt', '.goal-amt'];
+  var FIT = ['.hero-balance .amount', '.vv', '.stat .v', '.budget-total b', '.wk-v', '.x52-today .tamt', '.goal-amt', '.x35-wbal'];
   function fit() {
     for (var s = 0; s < FIT.length; s++) {
       var els = document.querySelectorAll(FIT[s]);
