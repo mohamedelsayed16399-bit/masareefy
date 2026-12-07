@@ -48,7 +48,7 @@ function openUpcomingSheet() {
         <span class="small muted">مخطط للشهر ده</span>
         <b style="font-size:20px">${money(total)}</b>
       </div>
-      <div class="tiny muted" style="margin-top:4px">${list.length ? list.length + ' بند مخطط — سجّلها بضغطة لما تدفعها' : 'مفيش حاجة مخططة'}</div>
+      <div class="tiny muted" style="margin-top:4px">${list.length ? pl(list.length, 'بند مخطط', 'بندين مخططين', 'بنود مخططة', 'بند مخطط') + ' — سجّلها بضغطة لما تدفعها' : 'مفيش حاجة مخططة'}</div>
     </div>
     ${list.length ? `<div class="card pad" style="margin-bottom:12px">
       ${list.map(p => `<div class="row" style="gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
