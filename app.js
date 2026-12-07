@@ -389,7 +389,7 @@ function heroHTML() {
     </div>
     ${hasIncome ? `<div class="hero-progress">
       <div class="bar"><i style="width:${clamp(usedPct, 2, 100)}%"></i></div>
-      <div class="meta"><span>${pct(usedPct)} مستخدم</span><span>${num(Math.max(remaining, 0))} ج.م متاح</span></div>
+      <div class="meta"><span>${pct(usedPct)} مستخدم</span>${remaining < 0 ? '<span class="tone-bad">متجاوز بـ ' + num(Math.abs(remaining)) + ' ج.م</span>' : '<span>' + num(remaining) + ' ج.م متاح</span>'}</div>
     </div>` : ''}
   </header>`;
 }
@@ -596,7 +596,7 @@ function dailyAllowHTML(key) {
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div>
         <div class="tiny muted" style="font-weight:700">مصروف اليوم المتاح</div>
-        <div class="daily-val tnum">${num(Math.round(perDay))} <small>ج.م</small></div>
+        <div class="daily-val tnum">${perDay > 0 ? num(Math.round(perDay)) + ' <small>ج.م</small>' : '<span style="font-size:16px;line-height:1.6">خلص رصيد الشهر</span>'}</div>
       </div>
       <div class="daily-ico">${ic('target')}</div>
     </div>
@@ -1764,4 +1764,4 @@ function init() {
       navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err));
     });
   }
-                                                                  }
+}
