@@ -4,7 +4,11 @@
 
   var css = [
     '.x-year-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px 6px!important;align-items:end!important}',
-    '.x-year-grid .year-col{min-height:44px;min-width:0;justify-content:flex-end}',
+    '.x-year-grid .year-col{min-height:128px;min-width:0;justify-content:flex-end}',
+    '.x-year-grid .year-col>span:first-child{min-height:12px}',
+    '.x-year-grid .year-col{position:relative}',
+    '.x-year-grid .year-col::before{content:"";position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:22px;height:96px;background:var(--bg-2);border-radius:6px}',
+    '.x-year-grid .year-col>span{position:relative}',
     '.x-year-grid .year-col>span:nth-child(2){min-height:6px;border-radius:5px}',
     '.cat-row .l2>span:last-child{white-space:nowrap;font-weight:700}',
     '.x-limit-sum{margin:0 0 12px;padding:11px 13px;border-radius:13px;font-size:12.5px;font-weight:600;line-height:1.6;background:var(--bg-2);color:var(--ink-2)}',
@@ -31,6 +35,11 @@
         if (!lbl) continue;
         var want = MONTHS_AR[mm - 1].slice(0, 3);
         if (lbl.textContent !== want) lbl.textContent = want;
+        var vlab = cols[i].firstElementChild;
+        if (vlab) {
+          var vt = (vlab.textContent || '').trim();
+          vlab.style.opacity = (vt === '' || vt === '\u00b7' || vt === '.') ? '0' : '';
+        }
       }
     } catch (e) {}
   }
