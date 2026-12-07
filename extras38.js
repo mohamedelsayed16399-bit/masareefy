@@ -14,6 +14,8 @@
     '  .section-head:has(> span[data-act="x55-months"]):not(:has(> .row)) > span[data-act="x55-months"]{order:2}',
     '  .section-head:has(> span[data-act="x55-months"]):not(:has(> .row)) > .x52-acts{order:3}',
     '}',
+    'body:has(#sheet:not([hidden])) .toast,body:has(#sheet:not([hidden])) #toast{bottom:auto;top:calc(14px + var(--safe-b));z-index:70}',
+    '.x39-save[disabled]{opacity:.45}',
     '@media (max-width:400px){',
     '  .section-head:has(> .row > [data-act="prev-month"]){flex-wrap:wrap;row-gap:4px;align-items:center}',
     '  .section-head:has(> .row > [data-act="prev-month"]) > h2{flex:1 1 auto;margin:0}',
@@ -336,6 +338,10 @@ function x39Paint() {
   document.querySelectorAll('.x39-chip').forEach(function (c) {
     c.classList.toggle('on', parseInt(c.dataset.tip, 10) === x39.tip);
   });
+  const saveBtn = document.getElementById('x39save');
+  if (saveBtn) saveBtn.disabled = !(x39Share().total > 0);
+  const minus = document.querySelector('[data-act="x39-minus"]');
+  if (minus) minus.disabled = x39.ppl <= 1;
 }
 
 function openSplitSheet() {
@@ -352,7 +358,7 @@ function openSplitSheet() {
       return '<button class="x39-chip' + (t === x39.tip ? ' on' : '') + '" data-act="x39-tip" data-tip="' + t + '">' + (t ? t + '٪' : 'بدون') + '</button>';
     }).join('') + '</div></div>' +
     '<div class="card pad x39-out" id="x39out">' + x39Inner() + '</div>' +
-    '<button class="btn block" data-act="x39-save" style="margin-top:12px">سجّل نصيبي كمصروف</button>',
+    '<button class="btn block x39-save" id="x39save" data-act="x39-save" style="margin-top:12px"' + (x39Share().total > 0 ? '' : ' disabled') + '>سجّل نصيبي كمصروف</button>',
     { onOpen: function (sheet) {
         const inp = sheet.querySelector('#x39total');
         if (inp) {
@@ -397,7 +403,7 @@ document.addEventListener('click', function (e) {
     x39.tip = parseInt(t.dataset.tip, 10) || 0; x39Paint();
   } else if (act === 'x39-save') {
     const s = x39Share();
-    if (!s.total) return;
+    if (!s.total || !(s.share > 0)) return;
     openTxSheet();
     sheetForm.amount = String(Math.round(s.share * 100) / 100);
     sheetForm.note = 'نصيبي من فاتورة ' + money(s.total) + ' ÷ ' + s.ppl;
