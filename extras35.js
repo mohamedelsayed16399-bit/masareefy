@@ -63,7 +63,7 @@ function x35SearchHint() {
   const n = x35CountOtherMonths();
   if (!n) return;
   const p = empty.querySelector('p');
-  if (p) p.textContent = 'مفيش نتائج في ' + monthLabel(txnFilter.month) + '، بس فيه ' + n + ' عملية في شهور تانية.';
+  if (p) p.textContent = 'مفيش نتائج في ' + monthLabel(txnFilter.month) + '، بس فيه ' + pl(n, 'عملية', 'عمليتين', 'عمليات', 'عملية') + ' في شهور تانية.';
   const btn = empty.querySelector('button');
   const html = `<button class="btn soft" data-x35="allm" style="margin-top:4px">${ic('search')} مفيش في ${monthLabel(txnFilter.month)} — دوّر في كل الشهور (${n})</button>`;
   if (btn) btn.insertAdjacentHTML('beforebegin', html); else empty.insertAdjacentHTML('beforeend', html);
@@ -117,7 +117,7 @@ function x35GoalCard() {
         <b class="small tnum" style="white-space:nowrap">${money(Math.max(0, saved))}</b>
       </div>
       <div class="tiny" style="margin-top:6px;line-height:1.5;color:${done ? 'var(--ok)' : 'var(--ink)'};font-weight:${done ? '800' : '400'}">
-        ${done ? 'وصلت للهدف ✓ خلّي الباقي زي ما هو' : 'محتاج تحوش ' + money(perDay) + ' في اليوم عشان توصل (' + daysLeft + ' يوم باقي)'}
+        ${done ? 'وصلت للهدف ✓ خلّي الباقي زي ما هو' : 'محتاج تحوش ' + money(perDay) + ' في اليوم عشان توصل (' + pl(daysLeft, 'يوم باقي', 'يومين باقيين', 'أيام باقية', 'يوم باقي') + ')'}
       </div>
       <button class="btn soft" data-x35="edit" style="margin-top:10px">تعديل الهدف</button>`
     : `<div class="tiny muted" style="line-height:1.6">حدّد مبلغ تحب تحوشه الشهر ده، وأنا أتابع معاك الباقي يوم بيوم.</div>
