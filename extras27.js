@@ -150,7 +150,7 @@
             var hint = sheet.querySelector('#x68hint');
             var fits = 0;
             function chk() {
-              if (!hint || fits > 2) return;
+              if (!hint || fits > 8) return;
               var more = ta.scrollHeight > ta.clientHeight + 4 && ta.scrollTop + ta.clientHeight < ta.scrollHeight - 4;
               if (hint.hidden === more) { hint.hidden = !more; fits++; fit(); setTimeout(chk, 60); }
             }
