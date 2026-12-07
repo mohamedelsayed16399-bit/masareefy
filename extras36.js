@@ -134,7 +134,7 @@ function x36CompareCats() {
     const card = host.querySelector('.cat-row');
     const wrap = card ? card.closest('.card') : null;
     if (wrap) {
-      wrap.insertAdjacentHTML('afterend', '<div class="footer-note" data-x36="cmpnote" style="margin-top:6px">▲▼ مقارنة بالشهر اللي فات' + (partial ? ' — بنفس عدد أيام الشهر (' + cutoff + ' يوم)' : '') + '</div>');
+      wrap.insertAdjacentHTML('afterend', '<div class="footer-note" data-x36="cmpnote" style="margin-top:6px">مقارنة بالشهر اللي فات' + (partial ? ' — بنفس عدد أيام الشهر (' + pl(cutoff, 'يوم', 'يومين', 'أيام', 'يوم') + ')' : '') + '</div>');
     }
   }
 }
