@@ -96,7 +96,7 @@
         if (Math.abs(diff) < 0.5) dTxt = 'زي ' + monthLabel(prevKey) + ' بالظبط';
         else if (diff > 0) dTxt = 'أكتر بـ ' + pct(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
         else dTxt = 'أقل بـ ' + pct(Math.abs(diff)) + ' من ' + monthLabel(prevKey);
-        lines.push('', 'المقارنة: ' + dTxt + ' (' + monthLabel(prevKey) + ': ' + money(prevExp) + ')');
+        lines.push('', 'المقارنة: ' + dTxt + ' — كان ' + money(prevExp));
       } else if (exp > 0) {
         lines.push('', 'مفيش بيانات لشهر ' + monthLabel(prevKey) + ' أقارن بيها.');
       }
