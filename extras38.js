@@ -8,17 +8,18 @@
   const st = document.createElement('style');
   st.id = 'x38css';
   st.textContent = [
-    /* الرقم في صف العملية: العلامة تيجي قبله (−320 مش 320−) */
-    '.tx-list .tx .amt{direction:ltr;unicode-bidi:isolate}',
-    /* سطر مقارنة البند تحت سطر الحد */
-    '.x38-cmp{display:block!important;margin-top:3px;font-size:11px;font-weight:700}',
-    /* كارت التوقع */
-    '.x38-prow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}',
-    '.x38-prow:last-child{border-bottom:0}',
-    '.x38-prow .x38-n{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.x38-prow .x38-v{font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}',
-    '.x38-prow .x38-s{font-size:11px;color:var(--muted);font-weight:600;margin-top:2px}',
-    '.x38-prow .x38-l{min-width:0;flex:1}'
+    '@media (max-width:344px){',
+    '  .section-head:has(> span[data-act="x55-months"]):not(:has(> .row)){flex-wrap:wrap;row-gap:0;align-items:center}',
+    '  .section-head:has(> span[data-act="x55-months"]):not(:has(> .row)) > h2{flex:1 1 100%;margin-bottom:0}',
+    '  .section-head:has(> span[data-act="x55-months"]):not(:has(> .row)) > span[data-act="x55-months"]{order:2}',
+    '  .section-head:has(> span[data-act="x55-months"]):not(:has(> .row)) > .x52-acts{order:3}',
+    '}',
+    '@media (max-width:400px){',
+    '  .section-head:has(> .row > [data-act="prev-month"]){flex-wrap:wrap;row-gap:4px;align-items:center}',
+    '  .section-head:has(> .row > [data-act="prev-month"]) > h2{flex:1 1 auto;margin:0}',
+    '  .section-head:has(> .row > [data-act="prev-month"]) > .x52-acts{order:2;margin-inline-start:auto}',
+    '  .section-head:has(> .row > [data-act="prev-month"]) > .row{order:3;flex:1 1 100%;justify-content:flex-end}',
+    '}'
   ].join('');
   document.head.appendChild(st);
 })();
@@ -195,6 +196,7 @@ function x38Sweep() {
   try { x38Forecast(); } catch (e) { }
   try { x38Plural(); } catch (e) { }
   try { x38Dedupe(); } catch (e) { }
+  try { x38Header(); } catch (e) { }
   try { x38Watch(); } catch (e) { }
 }
 
@@ -204,3 +206,26 @@ render = function () {
   x38Sweep();
 };
 x38Sweep();
+
+/* ============ 7) هيدر الصفحة على 320: سطرين متوازنين ============ */
+/* على 320 العنوان والتاريخ والأيقونات كانوا بيتقسموا غلط: العنوان والتاريخ فوق،
+   والأيقونتين لوحدهم في سطر تاني على ناحية واحدة. دلوقتي: العنوان في سطر،
+   والتاريخ + الأيقونات في سطر تحته متوزعين على الطرفين. */
+function x38Header() {
+  if (document.getElementById('x38hdr')) return;
+  const st = document.createElement('style');
+  st.id = 'x38hdr';
+  st.textContent = [
+    '@media (max-width:344px){',
+    '  .section-head:has(> span[data-act="x55-months"]){flex-wrap:wrap;row-gap:0;align-items:center}',
+    '  .section-head:has(> span[data-act="x55-months"]) > h2{flex:1 1 100%;margin-bottom:0}',
+    '  .section-head:has(> span[data-act="x55-months"]) > span[data-act="x55-months"]{order:2}',
+    '  .section-head:has(> span[data-act="x55-months"]) > .x52-acts{order:3}',
+    '  .section-head:has(> .row > [data-act="prev-month"]){flex-wrap:wrap;row-gap:4px;align-items:center}',
+    '  .section-head:has(> .row > [data-act="prev-month"]) > h2{flex:1 1 auto;margin:0}',
+    '  .section-head:has(> .row > [data-act="prev-month"]) > .x52-acts{order:2;margin-inline-start:auto}',
+    '  .section-head:has(> .row > [data-act="prev-month"]) > .row{order:3;flex:1 1 100%;justify-content:flex-end}',
+    '}'
+  ].join('');
+  document.head.appendChild(st);
+}
