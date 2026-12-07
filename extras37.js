@@ -132,7 +132,7 @@ function x37WeekSheet() {
           '<div class="row" style="justify-content:space-between;align-items:flex-end;gap:8px;margin-top:4px">' +
             '<div class="wk-v">' + num(w.cur) + ' <span>ج.م</span></div>' + badge +
           '</div>' +
-          '<div class="tiny muted" style="margin-top:7px">' + w.count + ' عملية · متوسط ' + money(avg) + ' في اليوم · ' + (w.freeDays === 0 ? 'صرفت كل يوم' : (w.freeDays === 1 ? 'يوم واحد من غير صرف' : w.freeDays + ' أيام من غير صرف')) + '</div>' +
+          '<div class="tiny muted" style="margin-top:7px">' + pl(w.count, 'عملية', 'عمليتين', 'عمليات', 'عملية') + ' · متوسط ' + money(avg) + ' في اليوم · ' + (w.freeDays === 0 ? 'صرفت كل يوم' : (w.freeDays === 1 ? 'يوم واحد من غير صرف' : w.freeDays + ' أيام من غير صرف')) + '</div>' +
         '</div>') +
     '<div class="tiny muted" style="font-weight:700;margin:12px 2px 6px">يوم بيوم</div>' +
     '<div class="card pad">' + rows + '</div>' +
