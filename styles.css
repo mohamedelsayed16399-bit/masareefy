@@ -65,7 +65,7 @@ input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
 a{color:var(--brand);text-decoration:none}
 h1,h2,h3,h4,p{margin:0}
 :focus-visible{outline:2px solid var(--brand-2);outline-offset:2px;border-radius:8px}
-.skip{position:absolute;right:-9999px;top:0;background:var(--card);padding:8px 12px;z-index:99}
+.skip{position:fixed;right:8px;top:-100px;background:var(--card);padding:8px 12px;z-index:99;border-radius:0 0 10px 10px}
 .skip:focus{right:8px;top:8px}
 .app{max-width:520px;margin:0 auto;min-height:100dvh;background:var(--bg);position:relative;padding-bottom:calc(96px + var(--safe-b));box-shadow:0 0 0 1px rgba(0,0,0,.03)}
 
