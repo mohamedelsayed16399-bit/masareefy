@@ -1,5 +1,5 @@
 /* مصاريفي — service worker */
-const CACHE = 'masareefy-v108';
+const CACHE = 'masareefy-v108-8605e9f2';
 const PREFIX = 'masareefy-';
 function isOwnCache(k) { return k.startsWith(PREFIX) && k !== CACHE; }
 const ASSETS = [
